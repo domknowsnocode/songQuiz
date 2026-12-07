@@ -1,0 +1,1850 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ohrwurm – Song-Quiz</title>
+<script>
+/* Theme vor dem ersten Zeichnen setzen, damit nichts aufblitzt */
+try{const l=localStorage.getItem('ohrwurm-lang')||((navigator.language||'').toLowerCase().startsWith('de')?'de':'en');document.documentElement.lang=l}catch(e){}
+try{const t=localStorage.getItem('ohrwurm-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme='light'}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: laute Partyrunde im Plattenladen, warm und verspielt, aber aufgeräumt
+   IDEA: ein Plattenspieler – Gehäuse, Metallteller, Tonarm, der beim Abspielen aufsetzt
+   PICTURE: der Plattenspieler mit Countdown-Ring; am Rundenende rutscht die Platte aus der Albumhülle
+   COLOUR and TYPE: Signalgelb + Vinylschwarz, Akzent Kobalt; nachts tiefes Schwarz mit Gelb. Archivo breit 900 + Archivo
+   LAYOUT: kompakt; breit: Plattenspieler links, Eingabe rechts; schmal: gestapelt */
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffd23f,#121014);--ink:light-dark(#17141a,#f6f1e7);
+  --card:light-dark(#fff8dc,#1f1c21);--card2:light-dark(#fff1b8,#29252b);
+  --line:light-dark(#17141a,#4a444d);--soft:light-dark(rgba(23,20,26,.12),rgba(255,255,255,.1));
+  --acc:light-dark(#2438ff,#ffd23f);--accInk:light-dark(#ffffff,#141214);
+  --mute:light-dark(#5a5034,#b3ab9c);--ok:#12a356;--part:#f08c00;--bad:#e5383b;
+  --shadow:light-dark(0 1px 0 rgba(23,20,26,.06),0 0 0 1px rgba(255,255,255,.06)),light-dark(0 14px 34px -16px rgba(60,40,0,.45),0 18px 40px -18px rgba(0,0,0,.8));
+  --plinth:light-dark(#1d1a1f,#262229);--ringc:#ffd23f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--bg);transition:background .25s}
+body{margin:0;background:transparent;color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip;min-height:100vh;transition:color .25s}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:
+    radial-gradient(circle at 8% -10%,light-dark(rgba(255,255,255,.55),rgba(255,210,63,.13)),transparent 45%),
+    repeating-radial-gradient(circle at 105% 108%,light-dark(rgba(23,20,26,.07),rgba(255,255,255,.04)) 0 1px,transparent 1px 9px)}
+.wrap{max-width:1000px;margin:0 auto;padding:14px max(4vw,14px) 28px}
+h2{font-size:13px;font-weight:800;margin:0 0 10px;text-transform:none;color:var(--mute)}
+p{margin:0}
+.hidden{display:none!important}
+button,input,select,output{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+.wide{font-stretch:125%;font-weight:900;letter-spacing:-.01em}
+
+/* Kopfzeile */
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.brand{display:flex;align-items:center;gap:10px;font-size:clamp(24px,4vw,32px);line-height:1}
+.brand .mini{width:34px;height:34px;border-radius:50%;flex:none;background:radial-gradient(circle,var(--bg) 0 6%,var(--acc) 7% 28%,#0d0c0d 29% 31%,transparent 32%),radial-gradient(circle at 32% 28%,rgba(255,255,255,.3),transparent 45%),repeating-radial-gradient(circle,#161416 0 1.5px,#2a262a 1.5px 3px);box-shadow:0 4px 10px rgba(0,0,0,.3);animation:spin 3s linear infinite}
+.tools{display:flex;align-items:center;gap:8px}
+.tbtn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:0;border-radius:14px;background:var(--card);box-shadow:var(--shadow);font-weight:700;white-space:nowrap;transition:transform .15s}
+.tbtn:hover{transform:translateY(-1px)}
+.tbtn svg{width:18px;height:18px;flex:none}
+.seg{display:flex;background:var(--card);border-radius:13px;padding:3px;gap:2px;width:max-content;max-width:100%;box-shadow:inset 0 0 0 1.5px var(--soft)}
+.seg button{flex:1;border:0;background:transparent;border-radius:10px;padding:0 12px;min-height:38px;font-weight:700;white-space:nowrap;transition:background .15s,color .15s}
+.seg button:hover{background:var(--card2)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.tools .seg{box-shadow:var(--shadow)}
+.lang button{min-height:38px;padding:0 10px;font-weight:800}
+@media(max-width:400px){#themeBtn .tx{display:none}#themeBtn{padding:0 12px}.brand{font-size:22px}.brand .mini{width:28px;height:28px}}
+
+/* Plattenspieler */
+.turntable{--d:min(200px,50vw,30vh);position:relative;display:inline-block;padding:calc(var(--d)*.1) calc(var(--d)*.38) calc(var(--d)*.1) calc(var(--d)*.1);border-radius:calc(var(--d)*.12);
+  background:linear-gradient(160deg,color-mix(in srgb,var(--plinth) 80%,#fff 20%) 0%,var(--plinth) 18%,var(--plinth) 100%);
+  box-shadow:0 1px 0 rgba(255,255,255,.12) inset,0 -3px 0 rgba(0,0,0,.35) inset,0 22px 40px -18px rgba(0,0,0,.65)}
+.turntable .deck{width:var(--d);margin:0}
+.deck{display:grid;place-items:center;position:relative;width:min(220px,52vw,34vh);aspect-ratio:1;margin:16px auto}
+.deck::before{content:"";position:absolute;inset:-3.5%;border-radius:50%;background:conic-gradient(from 40deg,#8d8a92,#d9d6dc,#6f6c74,#c7c4cb,#7d7a82,#e2dfe5,#8d8a92);box-shadow:0 6px 14px rgba(0,0,0,.5)}
+.deck svg.ring{position:absolute;inset:-9%;width:118%;height:118%;transform:rotate(-90deg);transition:opacity .3s}
+.ring circle{fill:none;stroke-width:4.5}
+.ring .track{stroke:rgba(255,255,255,.12)}
+.ring .prog{stroke:var(--ringc);stroke-linecap:round;filter:drop-shadow(0 0 3px rgba(255,210,63,.55))}
+.rec{width:100%;height:100%;border-radius:50%;position:relative;transition:translate .45s ease;
+  background:radial-gradient(circle at 30% 25%,rgba(255,255,255,.2),transparent 36%),conic-gradient(from 0deg,transparent 0 12%,rgba(255,255,255,.07) 14%,transparent 18% 62%,rgba(255,255,255,.06) 64%,transparent 68%),repeating-radial-gradient(circle,#141215 0 2px,#252226 2px 4px);
+  box-shadow:inset 0 0 0 4px #0b0a0c}
+.rec.spin{animation:spin 1.8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.label{position:absolute;inset:31%;border-radius:50%;background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.28),transparent 55%),var(--acc);background-size:cover;background-position:center;box-shadow:inset 0 0 0 3px rgba(0,0,0,.22)}
+.label.cover::after{content:"";position:absolute;inset:45.5%;border-radius:50%;background:#d9d6dc}
+.timer{position:absolute;inset:31%;border-radius:50%;display:grid;place-items:center;z-index:1;pointer-events:none;color:var(--accInk);font-weight:900;font-stretch:115%;font-size:clamp(26px,6vw,38px);transition:background .2s}
+.timer.warn{background:var(--bad);color:#fff;animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{scale:1.06}}
+.timer:empty{display:none}
+.timer .sec{font-variant-numeric:tabular-nums;line-height:1;text-align:center}
+.timer .sec small{display:block;font-size:11px;font-weight:700;opacity:.85;font-stretch:100%}
+.arm{position:absolute;top:calc(var(--d)*.05);right:calc(var(--d)*.05);height:calc(var(--d)*.85);width:auto;z-index:2;pointer-events:none;overflow:visible;filter:drop-shadow(0 6px 6px rgba(0,0,0,.45))}
+.arm g{transform-box:view-box;transform-origin:50px 22px;transition:rotate .9s cubic-bezier(.3,1.3,.5,1);rotate:0deg}
+.turntable.playing .arm g{rotate:25deg}
+.led{position:absolute;left:calc(var(--d)*.08);bottom:calc(var(--d)*.035);display:flex;align-items:center;gap:6px;font-size:10px;font-weight:700;color:rgba(255,255,255,.45);letter-spacing:.02em}
+.led i{width:7px;height:7px;border-radius:50%;background:#3b3a3d;box-shadow:inset 0 0 0 1px rgba(0,0,0,.4)}
+.turntable.playing .led i{background:#3cf08a;box-shadow:0 0 8px #3cf08a}
+.sleeve{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:6px;z-index:3;pointer-events:none;
+  box-shadow:0 18px 36px rgba(0,0,0,.5),inset 0 0 0 1px rgba(255,255,255,.15);opacity:0;scale:.92;transition:opacity .35s ease,scale .35s ease,translate .45s ease}
+.deck.open .sleeve{opacity:1;scale:1.08;translate:-14% 0}
+.deck.open .rec{translate:18% 0}
+.deck.open .ring,.deck.open .timer{opacity:0}
+.minimi{position:absolute;left:100%;bottom:2px;margin-left:8px;width:calc(var(--d)*.42);min-width:60px;height:auto;overflow:visible;z-index:3;pointer-events:none}
+.minimi .body{transform-box:view-box;transform-origin:40px 107px;animation:sway 2.6s ease-in-out infinite}
+.minimi .head,.minimi .s1,.minimi .s2,.minimi .s3{transform-box:view-box}
+.minimi .head{transform-origin:40px 55px}
+.minimi .notes{opacity:0}
+.minimi .notes text{font-size:16px;font-weight:900;fill:var(--ink)}
+@keyframes sway{50%{rotate:-4deg}}
+.turntable.playing .minimi .body{animation:groove .5s ease-in-out infinite alternate}
+.turntable.playing .minimi .head{animation:bob .25s ease-in-out infinite alternate}
+.turntable.playing .minimi .s3{animation:wig .5s ease-in-out infinite alternate}
+.turntable.playing .minimi .s2{animation:wig .5s ease-in-out infinite alternate-reverse}
+.turntable.playing .minimi .s1{animation:wig .5s .12s ease-in-out infinite alternate}
+.turntable.playing .minimi .notes{opacity:1}
+.turntable.playing .minimi .n1{animation:note 1.6s ease-out infinite}
+.turntable.playing .minimi .n2{animation:note 1.6s .8s ease-out infinite}
+@keyframes groove{from{rotate:-9deg;translate:-2px 0}to{rotate:9deg;translate:2px -3px}}
+@keyframes bob{from{rotate:-7deg}to{rotate:7deg;translate:0 -2px}}
+@keyframes wig{from{translate:-4px 0}to{translate:4px 0}}
+@keyframes note{0%{opacity:0;translate:0 10px}20%{opacity:1}100%{opacity:0;translate:6px -22px}}
+.turntable.cheer .minimi{animation:jump .45s ease-out 3}
+@keyframes jump{50%{translate:0 -18px}}
+@media(min-width:701px){.stage .turntable{margin-right:calc(var(--d)*.45)}}
+@media(max-width:700px){.minimi{left:auto;right:-16px;bottom:-10px;margin:0;width:calc(var(--d)*.36)}}
+.overlay{position:absolute;inset:0;margin:auto;width:116px;height:48px;border-radius:24px;border:0;background:var(--ringc);color:#141214;font-weight:800;z-index:4;box-shadow:0 8px 20px rgba(0,0,0,.4)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Startseite */
+.intro{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:14px}
+.intro p{font-weight:600;font-size:17px}
+.rules{display:flex;flex-wrap:wrap;gap:6px}
+.rules span{background:var(--ink);color:var(--bg);border-radius:999px;padding:3px 11px;font-weight:700;font-size:13px;white-space:nowrap}
+.cols{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:14px;align-items:start}
+@media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--card);border-radius:20px;padding:16px;box-shadow:var(--shadow)}
+.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,104px),1fr));gap:7px}
+.chip{display:flex;align-items:center;gap:8px;border:0;background:var(--card2);border-radius:12px;padding:0 10px;min-height:46px;font-weight:700;font-size:14px;text-align:left;line-height:1.15;transition:transform .15s,background .15s,box-shadow .15s}
+.chip:hover{transform:translateY(-1px);box-shadow:0 6px 14px -8px rgba(0,0,0,.4)}
+.chip i{flex:none;width:16px;height:16px;border-radius:50%;background:radial-gradient(circle,var(--card2) 0 14%,var(--c) 16% 58%,#121014 60%);box-shadow:0 0 0 1px rgba(0,0,0,.25)}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);box-shadow:0 8px 18px -10px rgba(0,0,0,.6)}
+.chip[aria-pressed=true] i{background:radial-gradient(circle,var(--ink) 0 14%,var(--c) 16% 58%,#121014 60%);box-shadow:0 0 0 1.5px var(--bg)}
+.fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px 14px}
+#poolField{grid-column:1/-1}
+.panel h2.sub{margin-top:14px}
+@media(max-width:430px){.chips{gap:6px;grid-template-columns:repeat(3,minmax(0,1fr))}.chip{padding:0 7px;gap:6px;font-size:13px}.chip i{width:13px;height:13px}}
+.field{display:flex;flex-direction:column;gap:6px}
+.field>label,.field>.lbl{font-weight:700;font-size:14px}
+input[type=text],select{min-height:46px;font-size:16px;border:2px solid var(--soft);border-radius:12px;background:var(--bg);padding:0 12px;width:100%;transition:border-color .15s,box-shadow .15s}
+input[type=text]:focus,select:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 22%,transparent)}
+select{width:auto;font-weight:600}
+.hint{font-size:13px;color:var(--mute);margin-top:8px}
+.big{display:block;width:100%;min-height:56px;border:0;border-radius:16px;font-weight:900;font-stretch:112%;font-size:19px;color:var(--accInk);
+  background:linear-gradient(180deg,color-mix(in srgb,var(--acc) 82%,#fff 18%),var(--acc));box-shadow:0 5px 0 color-mix(in srgb,var(--acc) 55%,#000 45%),0 12px 24px -10px color-mix(in srgb,var(--acc) 70%,transparent);transition:transform .1s,box-shadow .1s}
+.big:hover{filter:brightness(1.05)}
+.big:disabled{opacity:.45;cursor:default;filter:none;transform:none}
+.big:active{transform:translateY(4px);box-shadow:0 1px 0 color-mix(in srgb,var(--acc) 55%,#000 45%)}
+.ghost{min-height:50px;padding:0 18px;border:0;border-radius:14px;background:var(--card);box-shadow:var(--shadow);font-weight:700}
+.ghost:hover{background:var(--card2)}
+.start{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:14px}
+.start .big{flex:1 1 260px}
+.start .hint{margin:0}
+.err{background:var(--bad);color:#fff;border-radius:14px;padding:10px 14px;margin-top:12px;font-weight:600;box-shadow:var(--shadow)}
+
+/* Spiel */
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;font-weight:700}
+.stat{background:var(--card);border-radius:14px;padding:5px 12px;box-shadow:var(--shadow);min-height:44px}
+.stat small{display:block;font-size:11px;font-weight:700;color:var(--mute);line-height:1.2}
+.stat b{display:inline-block;font-size:19px;font-weight:900;font-stretch:115%;font-variant-numeric:tabular-nums;line-height:1.2}
+.stat b.bump{animation:bump .5s ease}
+@keyframes bump{40%{scale:1.35;color:var(--ok)}}
+.vol{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:13px;background:var(--card);border-radius:14px;padding:0 12px;min-height:44px;box-shadow:var(--shadow)}
+.vol input{width:92px;accent-color:var(--acc)}
+.vol svg{width:18px;height:18px;flex:none}
+@media(max-width:520px){.vol .vtx{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.vol input{width:70px}.vol{padding:0 10px;gap:6px}.stat{padding:5px 10px}.bar{gap:6px}}
+.vol output{min-width:3.2em;text-align:right;font-variant-numeric:tabular-nums;font-weight:800}
+.stage{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 34px;align-items:center;margin-top:16px}
+.stage .turntable{--d:min(250px,26vw,46vh)}
+@media(max-width:700px){.stage{grid-template-columns:minmax(0,1fr);justify-items:center;margin-top:12px}.stage>div:last-child{width:100%}.stage .turntable{--d:min(205px,54vw,29vh)}}
+.verdict{min-height:36px;margin-bottom:8px}
+.verdict:empty{visibility:hidden}
+.verdict span{display:inline-block;padding:4px 14px;border-radius:999px;color:#fff;font-weight:900;font-stretch:115%;font-size:clamp(18px,3vw,22px);animation:pop .4s cubic-bezier(.3,1.6,.5,1)}
+.verdict .v-ok{background:var(--ok)}.verdict .v-part{background:var(--part)}.verdict .v-bad{background:var(--bad)}.verdict .v-na{background:var(--mute)}
+@keyframes pop{from{scale:.6;opacity:0}}
+@media(max-width:700px){.verdict{text-align:center}}
+.guess{display:grid;gap:8px}
+.gf label{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-weight:800;font-size:14px;margin-bottom:6px}
+.gf label small{font-weight:600;color:var(--mute);font-size:12px}
+.gf input{background:var(--card);font-weight:700;font-size:18px;min-height:56px;border-radius:16px;box-shadow:var(--shadow)}
+.gf input.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 16%,var(--card))}
+.gf input.part{border-color:var(--part);background:color-mix(in srgb,var(--part) 16%,var(--card))}
+.gf input.bad{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,var(--card))}
+.gf .sol{font-size:14px;margin-top:4px;font-weight:700}
+.gf .sol:empty{display:none}
+.gf .sol.ok{color:var(--ok)}.gf .sol.bad{color:var(--bad)}
+.chipline{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.chipline:empty{display:none}
+.stepchip{display:inline-flex;align-items:center;gap:8px;background:var(--card);box-shadow:var(--shadow);border-radius:999px;padding:3px 4px 3px 12px;font-size:14px;font-weight:700;max-width:100%}
+.stepchip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stepchip small{color:var(--mute);font-weight:600}
+.stepchip button{border:0;background:var(--card2);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;min-height:28px}
+.stepchip.ok{background:color-mix(in srgb,var(--ok) 18%,var(--card));color:var(--ok)}
+.stepchip.bad{background:color-mix(in srgb,var(--bad) 14%,var(--card));color:var(--bad)}
+.stepdots{display:inline-flex;gap:4px;margin-right:6px;vertical-align:middle}
+.stepdots i{width:8px;height:8px;border-radius:50%;background:var(--soft)}
+.stepdots i.on{background:var(--acc)}
+.gbtns{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}
+.gbtns .big{flex:1 1 180px}
+.reveal{margin-top:12px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;background:var(--card);border-radius:18px;padding:12px 14px;box-shadow:var(--shadow);animation:pop .35s ease}
+.reveal .what{font-size:14px;line-height:1.45}
+.reveal .what b{font-size:18px;font-stretch:110%;display:block}
+.reveal a{color:inherit;font-weight:700}
+.reveal .big{width:auto;padding:0 28px;min-height:52px}
+
+/* Laden */
+.loadbox{display:grid;justify-items:center;gap:6px;padding-top:24px}
+
+/* Ergebnis */
+.rtop{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px 20px;background:var(--ink);color:var(--bg);border-radius:22px;padding:18px 20px;box-shadow:var(--shadow)}
+.rtop #rHead{opacity:.75}
+.score{font-size:clamp(46px,10vw,80px);font-weight:900;font-stretch:125%;line-height:1;font-variant-numeric:tabular-nums}
+.sum{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;font-weight:700}
+.sum span{background:color-mix(in srgb,var(--bg) 16%,transparent);border-radius:999px;padding:3px 11px;font-size:14px}
+.list{list-style:none;padding:0;margin:14px 0 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:8px}
+.list li{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--card);border-radius:16px;padding:7px 12px 7px 7px;box-shadow:var(--shadow)}
+.list img{width:48px;height:48px;border-radius:9px;object-fit:cover;background:var(--card2)}
+.list .t{font-weight:800;line-height:1.2;font-size:15px}
+.list .a{font-size:13px;color:var(--mute);overflow-wrap:anywhere;line-height:1.35}
+.hist{margin-top:18px}
+.hist h2{margin-bottom:8px}
+.hlist{list-style:none;margin:0;padding:2px 2px 10px;display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:thin}
+.hlist li{flex:none;width:min(230px,70vw);scroll-snap-align:start;display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:9px;align-items:center;background:var(--card);border-radius:14px;padding:6px 9px 6px 6px;box-shadow:var(--shadow)}
+.hlist li.new{animation:pop .35s ease}
+.hlist img{width:40px;height:40px;border-radius:8px;object-fit:cover;background:var(--card2)}
+.hlist .t,.hlist .a{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.25}
+.hlist .t{font-weight:800;font-size:14px}
+.hlist .a{font-size:12px;color:var(--mute)}
+.list .r,.hlist .r{font-weight:900;font-stretch:115%;font-size:17px;text-align:center;white-space:nowrap;min-width:40px;padding:3px 8px;border-radius:999px;background:var(--card2)}
+.list .r.p3,.hlist .r.p3{background:var(--ok);color:#fff}.list .r.p1,.hlist .r.p1{background:var(--part);color:#fff}.list .r.p0,.hlist .r.p0{background:color-mix(in srgb,var(--bad) 16%,var(--card));color:var(--bad)}
+.list a{color:inherit}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.actions .big{width:auto;flex:1 1 220px}
+.start .ghost,.actions .ghost{display:inline-flex;align-items:center;gap:8px}
+.start .ghost svg,.actions .ghost svg{width:19px;height:19px}
+.save{margin-top:12px;background:var(--card);border-radius:18px;padding:12px 14px;box-shadow:var(--shadow)}
+.save label{font-weight:800;font-size:14px;display:block;margin-bottom:6px}
+.saverow{display:flex;gap:8px;flex-wrap:wrap}
+.saverow input{flex:1 1 180px;background:var(--bg)}
+.saverow .big{width:auto;flex:none;padding:0 22px;min-height:46px;font-size:16px}
+.save .hint{margin-top:6px}.save .hint:empty{display:none}
+.save.done .hint{color:var(--ok);font-weight:700;font-size:14px}
+.bhead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.bhead h1{font-size:clamp(28px,5vw,40px);margin:0;line-height:1}
+.bfilter{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.bfilter .chip{min-height:40px;padding:0 12px}
+.board{list-style:none;margin:0;padding:0;display:grid;gap:7px}
+.board li{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--card);border-radius:16px;padding:9px 14px 9px 9px;box-shadow:var(--shadow)}
+.board li.me{box-shadow:0 0 0 3px var(--acc),var(--shadow)}
+.board .rk{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-stretch:115%;background:var(--card2);font-variant-numeric:tabular-nums}
+.board .rk.r1{background:linear-gradient(160deg,#ffe27a,#f2b705);color:#3a2a00}
+.board .rk.r2{background:linear-gradient(160deg,#eef0f3,#aeb4bd);color:#22262b}
+.board .rk.r3{background:linear-gradient(160deg,#f2c39a,#c97c3f);color:#3b1f08}
+.board .nm{font-weight:800;font-size:16px;overflow-wrap:anywhere;line-height:1.25}
+.board .meta{font-size:13px;color:var(--mute);display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center;line-height:1.35}
+.board .meta .cat{display:inline-flex;align-items:center;gap:5px;font-weight:700;color:var(--ink)}
+.dot{flex:none;width:12px;height:12px;border-radius:50%;background:radial-gradient(circle,var(--card) 0 14%,var(--c) 16% 58%,#121014 60%)}
+.board .pts{font-weight:900;font-stretch:115%;font-size:22px;text-align:right;white-space:nowrap;line-height:1.1}
+.board .pts small{display:block;font-size:12px;color:var(--mute);font-weight:700;font-stretch:100%}
+.bfoot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin-top:14px}
+.bfoot .hint{margin:0}
+#bClear.sure{background:var(--bad);color:#fff}
+.diag{margin-top:14px}
+.dlist{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.dlist li{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--card2);border-radius:12px;padding:8px 12px 8px 8px}
+.dlist .ic{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:900;background:var(--soft)}
+.dlist .ok .ic{background:var(--ok);color:#fff}.dlist .bad .ic{background:var(--bad);color:#fff}
+.dlist .nm{font-weight:800;font-size:14px}.dlist .dt{font-size:13px;color:var(--mute);overflow-wrap:anywhere}
+.dlist .ms{font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.dsum{margin-top:10px;font-weight:700}
+.dsum:empty{display:none}
+footer{margin-top:24px;font-size:12px;color:var(--mute)}
+footer a{color:inherit}
+</style>
+</head>
+<body>
+<main class="wrap">
+
+<header class="top">
+  <div class="brand wide"><span class="mini" aria-hidden="true"></span>Ohrwurm</div>
+  <div class="tools">
+    <div class="seg lang" id="langSeg" role="group" aria-label="Sprache / Language"><button type="button" data-l="de" lang="de">DE</button><button type="button" data-l="en" lang="en">EN</button></div>
+    <button class="tbtn" id="themeBtn" type="button"></button>
+  </div>
+</header>
+
+<!-- SETUP -->
+<section id="setup">
+  <div class="intro">
+    <p data-i18n="intro"></p>
+    <div class="rules" id="rulesMix"><span data-i18n="rA"></span><span data-i18n="rT"></span><span data-i18n="rB"></span></div>
+    <div class="rules hidden" id="rulesTitle"><span data-i18n="rT3"></span></div>
+  </div>
+  <div class="cols">
+    <div class="panel">
+      <h2 data-i18n="category"></h2>
+      <div class="chips" id="cats"></div>
+      <h2 class="sub" data-i18n="decades"></h2>
+      <div class="chips" id="decs"></div>
+      <h2 class="sub" data-i18n="spLists"></h2>
+      <div class="chips" id="sps"></div>
+      <div id="customBox" class="hidden" style="margin-top:10px">
+        <label for="custom" class="hint" style="display:block;margin:0 0 4px;font-weight:600" data-i18n="customLbl"></label>
+        <input type="text" id="custom" data-i18n-ph="customPh" autocomplete="off">
+      </div>
+      <p class="hint" id="catHint"></p>
+    </div>
+    <div class="panel">
+      <h2 data-i18n="rules"></h2>
+      <div class="fields">
+        <div class="field" id="poolField"><span class="lbl" data-i18n="poolLbl"></span><div class="seg" id="pool"></div></div>
+        <div class="field"><span class="lbl" data-i18n="roundsLbl"></span><div class="seg" id="rounds"></div></div>
+        <div class="field"><span class="lbl" data-i18n="timeLbl"></span><div class="seg" id="time"></div></div>
+        <div class="field"><label for="country" id="countryLbl" data-i18n="countryLbl"></label>
+          <select id="country"><option value="at"></option><option value="de"></option><option value="ch"></option><option value="us"></option><option value="gb"></option></select></div>
+      </div>
+    </div>
+  </div>
+  <div id="setupErr" class="err hidden" role="alert"></div>
+  <div class="start">
+    <button class="big" id="startBtn" data-i18n="start"></button>
+    <button class="ghost" id="boardBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4"/><path d="M12 13v4M8.5 20h7M10 17h4v3h-4z"/></svg><span data-i18n="leaderboard"></span></button>
+    <button class="ghost" id="diagBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span data-i18n="diagBtn"></span></button>
+    <p class="hint" id="hsLine"></p>
+  </div>
+  <div class="panel diag hidden" id="diag" aria-live="polite">
+    <h2 data-i18n="diagTitle"></h2>
+    <ol class="dlist" id="dList"></ol>
+    <p class="dsum" id="dSum"></p>
+    <p class="hint" id="dEnv"></p>
+  </div>
+</section>
+
+<!-- LADEN -->
+<section id="loading" class="hidden loadbox" aria-live="polite">
+  <div class="deck" aria-hidden="true"><div class="rec spin"><div class="label"></div></div></div>
+  <p style="text-align:center;font-weight:800;font-size:20px" data-i18n="loadTitle"></p>
+  <p class="hint" id="loadMsg" style="text-align:center"></p>
+</section>
+
+<!-- SPIEL -->
+<section id="game" class="hidden">
+  <div class="bar">
+    <button class="tbtn" id="homeBtn" type="button" data-i18n-aria="toStart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/></svg><span data-i18n="home"></span></button>
+    <div class="stat"><small data-i18n="round"></small><b id="gRound">1/10</b></div>
+    <div class="stat"><small data-i18n="points"></small><b id="gScore">0</b></div>
+    <div class="stat"><small data-i18n="category"></small><b id="gCat" style="font-size:17px">Charts</b></div>
+    <label class="vol"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.3 6.5a8 8 0 0 1 0 11"/></svg><span class="vtx" data-i18n="volume"></span><input type="range" id="vol" min="0" max="1" step="0.05"><output id="volPct" for="vol">80 %</output></label>
+  </div>
+  <div class="stage">
+    <div class="turntable" id="tt">
+    <div class="deck" id="deck">
+      <img class="sleeve" id="sleeve" alt="">
+      <svg class="ring" viewBox="0 0 100 100" aria-hidden="true"><circle class="track" cx="50" cy="50" r="46"/><circle class="prog" id="ring" cx="50" cy="50" r="46" pathLength="100" stroke-dasharray="100" stroke-dashoffset="0"/></svg>
+      <div class="rec" id="rec"><div class="label" id="lbl"></div></div>
+      <div class="timer" id="timer" role="timer"></div>
+      <button class="overlay hidden" id="playBtn" data-i18n="play"></button>
+    </div>
+    <svg class="arm" viewBox="0 0 70 200" aria-hidden="true"><g>
+      <rect x="41" y="0" width="18" height="11" rx="3" fill="#8f8c95"/>
+      <circle cx="50" cy="22" r="14" fill="#2f2c33" stroke="#77737c" stroke-width="3"/>
+      <path d="M50 22 L47 150 L31 176" fill="none" stroke="#dcd9df" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="50" cy="22" r="5" fill="#c9c6cd"/>
+      <rect x="20" y="170" width="21" height="15" rx="3" transform="rotate(32 30 178)" fill="#2f2c33" stroke="#9a979f" stroke-width="2"/>
+    </g></svg>
+    <div class="led" aria-hidden="true"><i></i>33⅓</div>
+    <svg class="minimi" viewBox="0 0 80 112" aria-hidden="true">
+      <g class="notes"><text class="n1" x="60" y="30">♪</text><text class="n2" x="10" y="26">♫</text></g>
+      <ellipse cx="40" cy="108" rx="22" ry="3.5" fill="rgba(0,0,0,.22)"/>
+      <g class="body">
+        <g class="s1"><circle cx="40" cy="95" r="12" fill="#ff5c9a"/><circle cx="36" cy="91" r="4" fill="#ff8fbd"/></g>
+        <g class="s2"><circle cx="40" cy="78" r="11" fill="#ff6aa4"/><circle cx="36" cy="74" r="3.6" fill="#ff9ac4"/></g>
+        <g class="s3"><circle cx="40" cy="62" r="10.5" fill="#ff78ad"/><circle cx="36" cy="58" r="3.4" fill="#ffa6cb"/></g>
+        <g class="head">
+          <circle cx="40" cy="38" r="17" fill="#ff86b6"/>
+          <circle cx="33" cy="35" r="4.6" fill="#fff"/><circle cx="47" cy="35" r="4.6" fill="#fff"/>
+          <circle class="pupil" cx="34" cy="36" r="2.3" fill="#17141a"/><circle class="pupil" cx="48" cy="36" r="2.3" fill="#17141a"/>
+          <path d="M33 45 Q40 51 47 45" fill="none" stroke="#17141a" stroke-width="2.2" stroke-linecap="round"/>
+          <circle cx="28" cy="43" r="2.6" fill="#ff4f8f" opacity=".6"/><circle cx="52" cy="43" r="2.6" fill="#ff4f8f" opacity=".6"/>
+          <path d="M22 36 Q22 16 40 16 Q58 16 58 36" fill="none" stroke="#17141a" stroke-width="4" stroke-linecap="round"/>
+          <rect x="17" y="31" width="9" height="13" rx="4" fill="var(--ringc)" stroke="#17141a" stroke-width="2"/>
+          <rect x="54" y="31" width="9" height="13" rx="4" fill="var(--ringc)" stroke="#17141a" stroke-width="2"/>
+        </g>
+      </g>
+    </svg>
+    </div>
+    <div>
+      <p class="verdict" id="verdict" aria-live="polite"></p>
+      <form class="guess" id="guess" autocomplete="off">
+        <div class="gf">
+          <label for="gIn"><span><span class="stepdots" id="stepDots"></span><span id="ansLbl"></span></span> <small id="ansHint"></small></label>
+          <div class="chipline" id="chipline"></div>
+          <input type="text" id="gIn" autocapitalize="off" spellcheck="false" enterkeyhint="next">
+          <div class="sol" id="solArtist"></div><div class="sol" id="solTitle"></div>
+        </div>
+        <div class="gbtns" id="gbtns">
+          <button class="big" type="submit" id="submitBtn"></button>
+          <button class="ghost" type="button" id="skipBtn" data-i18n="skip"></button>
+        </div>
+      </form>
+      <div class="reveal hidden" id="reveal">
+        <div class="what" id="what"></div>
+        <button class="big" id="nextBtn"></button>
+      </div>
+    </div>
+  </div>
+  <div class="hist hidden" id="hist">
+    <h2 data-i18n="hist"></h2>
+    <ol class="hlist" id="hlist"></ol>
+  </div>
+</section>
+
+<!-- ERGEBNIS -->
+<section id="result" class="hidden">
+  <div class="rtop">
+    <div>
+      <p style="font-weight:700" id="rHead"></p>
+      <div class="score" id="rScore">0</div>
+    </div>
+    <div class="sum" id="rSum"></div>
+  </div>
+  <form class="save" id="saveForm" autocomplete="off">
+    <label for="pname" data-i18n="yourName"></label>
+    <div class="saverow"><input type="text" id="pname" maxlength="20" data-i18n-ph="namePh" autocomplete="nickname"><button class="big" type="submit" id="saveBtn" data-i18n="saveLb"></button></div>
+    <p class="hint" id="saveMsg" aria-live="polite"></p>
+  </form>
+  <ol class="list" id="rList"></ol>
+  <div class="actions">
+    <button class="big" id="againBtn" data-i18n="again"></button>
+    <button class="ghost" id="boardBtn2" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4"/><path d="M12 13v4M8.5 20h7M10 17h4v3h-4z"/></svg><span data-i18n="leaderboard"></span></button>
+    <button class="ghost" id="menuBtn" data-i18n="toStart"></button>
+  </div>
+</section>
+
+<!-- LEADERBOARD -->
+<section id="board" class="hidden">
+  <div class="bhead"><h1 class="wide" data-i18n="leaderboard"></h1><button class="tbtn" id="boardBack" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span data-i18n="back"></span></button></div>
+  <div class="bfilter" id="bFilter" role="group"></div>
+  <ol class="board" id="bList"></ol>
+  <p class="hint" id="bEmpty"></p>
+  <div class="bfoot"><p class="hint" data-i18n="lbNote"></p><button class="ghost" id="bClear" type="button"></button></div>
+</section>
+
+<footer><span data-i18n="foot1"></span> <a href="https://performance-partners.apple.com/search-api">iTunes Search API</a>. <span data-i18n="foot2"></span></footer>
+</main>
+
+<script>
+{
+/* iTunes-Genre-IDs; null = Gesamtcharts */
+const CATS=[
+  {id:'charts',col:'#ff6b35',name:'Charts',genre:null},
+  {id:'pop',col:'#ff4fa3',name:'Pop',genre:14},
+  {id:'rock',col:'#e63946',name:'Rock',genre:21},
+  {id:'metal',col:'#8d99ae',name:'Metal',genre:1153},
+  {id:'hiphop',col:'#f4a261',name:'Hip-Hop/Rap',genre:18},
+  {id:'dance',col:'#00b4d8',name:'Dance',genre:17},
+  {id:'electronic',col:'#7b6cf6',name:'Elektronisch',genre:7,i18n:'electronic'},
+  {id:'alternative',col:'#2a9d8f',name:'Alternative',genre:20},
+  {id:'rnb',col:'#c77dff',name:'R&B/Soul',genre:15},
+  {id:'country',col:'#bc6c25',name:'Country',genre:6},
+  {id:'soundtrack',col:'#4895ef',name:'Soundtrack',genre:16},
+  {id:'own',col:'#12a356',name:'Eigene Suche',genre:null,type:'own',i18n:'own'},
+  {id:'d60',col:'#f9844a',type:'decade',i18n:'d60'},
+  {id:'d70',col:'#e9c46a',type:'decade',i18n:'d70'},
+  {id:'d80',col:'#ff4fd8',type:'decade',i18n:'d80'},
+  {id:'d90',col:'#43aa8b',type:'decade',i18n:'d90'},
+  {id:'d00',col:'#577590',type:'decade',i18n:'d00'},
+  {id:'d10',col:'#f94144',type:'decade',i18n:'d10'},
+  {id:'d20',col:'#4cc9f0',type:'decade',i18n:'d20'},
+  {id:'sp_at',col:'#1db954',type:'spotify',i18n:'sp_at'},
+  {id:'sp_de',col:'#1ed760',type:'spotify',i18n:'sp_de'},
+  {id:'sp_gl',col:'#169c46',type:'spotify',name:'Top 50 Global'},
+  {id:'sp_tth',col:'#57e389',type:'spotify',name:'Today’s Top Hits'},
+  {id:'sp_rap',col:'#0f7a37',type:'spotify',name:'RapCaviar'},
+  {id:'sp_rock',col:'#2fd27a',type:'spotify',name:'Rock Classics'},
+  {id:'sp_80s',col:'#8ef0b2',type:'spotify',name:'All Out 80s'},
+  {id:'sp_anime',col:'#ff7ad9',type:'spotify',anime:true,i18n:'sp_anime'}
+];
+for(const c of CATS)c.type=c.type||'chart';
+/* ---------- Jahrzehnte: große Hits (Titel|Interpret|Jahr); Hörproben kommen live über die iTunes-Suche ---------- */
+const HITS={
+d60:`Hey Jude|The Beatles|1968
+(I Can't Get No) Satisfaction|The Rolling Stones|1965
+Like a Rolling Stone|Bob Dylan|1965
+Good Vibrations|The Beach Boys|1966
+Respect|Aretha Franklin|1967
+My Girl|The Temptations|1964
+I Want to Hold Your Hand|The Beatles|1963
+Yesterday|The Beatles|1965
+Stand by Me|Ben E. King|1961
+House of the Rising Sun|The Animals|1964
+California Dreamin'|The Mamas & The Papas|1965
+Light My Fire|The Doors|1967
+Purple Haze|The Jimi Hendrix Experience|1967
+What a Wonderful World|Louis Armstrong|1967
+The Sound of Silence|Simon & Garfunkel|1965
+Mrs. Robinson|Simon & Garfunkel|1968
+Born to Be Wild|Steppenwolf|1968
+(Sittin' On) The Dock of the Bay|Otis Redding|1968
+I Heard It Through the Grapevine|Marvin Gaye|1968
+Ain't No Mountain High Enough|Marvin Gaye + Tammi Terrell|1967
+Can't Help Falling in Love|Elvis Presley|1961
+Suspicious Minds|Elvis Presley|1969
+Oh, Pretty Woman|Roy Orbison|1964
+These Boots Are Made for Walkin'|Nancy Sinatra|1966
+Paint It Black|The Rolling Stones|1966
+Hit the Road Jack|Ray Charles|1961
+Here Comes the Sun|The Beatles|1969
+Proud Mary|Creedence Clearwater Revival|1969
+Daydream Believer|The Monkees|1967
+Downtown|Petula Clark|1964
+You Really Got Me|The Kinks|1964
+Be My Baby|The Ronettes|1963`,
+d70:`Bohemian Rhapsody|Queen|1975
+Hotel California|Eagles|1976
+Stayin' Alive|Bee Gees|1977
+Dancing Queen|ABBA|1976
+Le Freak|Chic|1978
+I Will Survive|Gloria Gaynor|1978
+Superstition|Stevie Wonder|1972
+Imagine|John Lennon|1971
+Stairway to Heaven|Led Zeppelin|1971
+Go Your Own Way|Fleetwood Mac|1977
+Dreams|Fleetwood Mac|1977
+September|Earth, Wind & Fire|1978
+Y.M.C.A.|Village People|1978
+Heart of Glass|Blondie|1978
+Born to Run|Bruce Springsteen|1975
+Let It Be|The Beatles|1970
+Bridge over Troubled Water|Simon & Garfunkel|1970
+Waterloo|ABBA|1974
+Mamma Mia|ABBA|1975
+Rocket Man|Elton John|1972
+Your Song|Elton John|1970
+Lean on Me|Bill Withers|1972
+Highway to Hell|AC/DC|1979
+Another Brick in the Wall, Pt. 2|Pink Floyd|1979
+We Will Rock You|Queen|1977
+Don't Stop Me Now|Queen|1978
+Sweet Home Alabama|Lynyrd Skynyrd|1974
+Daddy Cool|Boney M.|1976
+Rivers of Babylon|Boney M.|1978
+Heroes|David Bowie|1977
+Night Fever|Bee Gees|1977
+Piano Man|Billy Joel|1973
+Take Me Home, Country Roads|John Denver|1971
+American Pie|Don McLean|1971
+Layla|Derek & The Dominos|1970`,
+d80:`Billie Jean|Michael Jackson|1982
+Take On Me|a-ha|1985
+Like a Prayer|Madonna|1989
+Sweet Child O' Mine|Guns N' Roses|1987
+Livin' on a Prayer|Bon Jovi|1986
+Don't Stop Believin'|Journey|1981
+Girls Just Want to Have Fun|Cyndi Lauper|1983
+Every Breath You Take|The Police|1983
+Sweet Dreams (Are Made of This)|Eurythmics|1983
+Rock Me Amadeus|Falco|1985
+99 Luftballons|Nena|1983
+Wake Me Up Before You Go-Go|Wham!|1984
+Africa|Toto|1982
+Eye of the Tiger|Survivor|1982
+Thriller|Michael Jackson|1982
+Beat It|Michael Jackson|1982
+Purple Rain|Prince|1984
+Never Gonna Give You Up|Rick Astley|1987
+I Wanna Dance with Somebody (Who Loves Me)|Whitney Houston|1987
+Another One Bites the Dust|Queen|1980
+Under Pressure|Queen + David Bowie|1981
+Tainted Love|Soft Cell|1981
+Don't You (Forget About Me)|Simple Minds|1985
+Everybody Wants to Rule the World|Tears for Fears|1985
+Footloose|Kenny Loggins|1984
+Jump|Van Halen|1983
+Money for Nothing|Dire Straits|1985
+Running Up That Hill (A Deal with God)|Kate Bush|1985
+Back in Black|AC/DC|1980
+Total Eclipse of the Heart|Bonnie Tyler|1983
+Careless Whisper|George Michael|1984
+Let's Dance|David Bowie|1983
+With or Without You|U2|1987
+The Final Countdown|Europe|1986
+Personal Jesus|Depeche Mode|1989`,
+d90:`Smells Like Teen Spirit|Nirvana|1991
+Wonderwall|Oasis|1995
+...Baby One More Time|Britney Spears|1998
+Wannabe|Spice Girls|1996
+I Will Always Love You|Whitney Houston|1992
+Gangsta's Paradise|Coolio|1995
+Losing My Religion|R.E.M.|1991
+My Heart Will Go On|Celine Dion|1997
+Macarena|Los del Río|1995
+Torn|Natalie Imbruglia|1997
+Bitter Sweet Symphony|The Verve|1997
+No Diggity|Blackstreet|1996
+Zombie|The Cranberries|1994
+Black or White|Michael Jackson|1991
+Vogue|Madonna|1990
+Ice Ice Baby|Vanilla Ice|1990
+Everybody (Backstreet's Back)|Backstreet Boys|1997
+Livin' la Vida Loca|Ricky Martin|1999
+Blue (Da Ba Dee)|Eiffel 65|1998
+Believe|Cher|1998
+Waterfalls|TLC|1995
+Creep|Radiohead|1992
+Enter Sandman|Metallica|1991
+What Is Love|Haddaway|1993
+Rhythm Is a Dancer|Snap!|1992
+Barbie Girl|Aqua|1997
+Mambo No. 5|Lou Bega|1999
+Killing Me Softly with His Song|Fugees|1996
+Don't Speak|No Doubt|1995
+Under the Bridge|Red Hot Chili Peppers|1991
+Basket Case|Green Day|1994
+Truly Madly Deeply|Savage Garden|1997
+Kiss from a Rose|Seal|1994
+Nothing Compares 2 U|Sinéad O'Connor|1990`,
+d00:`Crazy in Love|Beyoncé|2003
+Hey Ya!|OutKast|2003
+In da Club|50 Cent|2003
+Umbrella|Rihanna|2007
+Mr. Brightside|The Killers|2004
+Toxic|Britney Spears|2003
+Lose Yourself|Eminem|2002
+Hips Don't Lie|Shakira|2006
+Crazy|Gnarls Barkley|2006
+Seven Nation Army|The White Stripes|2003
+Poker Face|Lady Gaga|2008
+I Gotta Feeling|Black Eyed Peas|2009
+Yeah!|Usher|2004
+Since U Been Gone|Kelly Clarkson|2004
+Hot in Herre|Nelly|2002
+Bleeding Love|Leona Lewis|2007
+Rehab|Amy Winehouse|2006
+Viva la Vida|Coldplay|2008
+Clocks|Coldplay|2002
+Beautiful Day|U2|2000
+Can't Get You Out of My Head|Kylie Minogue|2001
+Complicated|Avril Lavigne|2002
+In the End|Linkin Park|2000
+Chasing Cars|Snow Patrol|2006
+Bad Romance|Lady Gaga|2009
+Single Ladies (Put a Ring on It)|Beyoncé|2008
+SexyBack|Justin Timberlake|2006
+Promiscuous|Nelly Furtado|2006
+Hey There Delilah|Plain White T's|2006
+Feel Good Inc.|Gorillaz|2005
+Boulevard of Broken Dreams|Green Day|2004
+Numb|Linkin Park|2003
+Dragostea Din Tei|O-Zone|2003
+Bring Me to Life|Evanescence|2003`,
+d10:`Rolling in the Deep|Adele|2010
+Somebody That I Used to Know|Gotye|2011
+Call Me Maybe|Carly Rae Jepsen|2011
+Get Lucky|Daft Punk|2013
+Happy|Pharrell Williams|2013
+Uptown Funk|Mark Ronson + Bruno Mars|2014
+Shake It Off|Taylor Swift|2014
+Thinking Out Loud|Ed Sheeran|2014
+Shape of You|Ed Sheeran|2017
+Despacito|Luis Fonsi + Daddy Yankee|2017
+Hello|Adele|2015
+Sorry|Justin Bieber|2015
+Lean On|Major Lazer + DJ Snake|2015
+Cheap Thrills|Sia|2016
+Closer|The Chainsmokers|2016
+One Dance|Drake|2016
+Old Town Road|Lil Nas X|2019
+Bad Guy|Billie Eilish|2019
+Sunflower|Post Malone + Swae Lee|2018
+God's Plan|Drake|2018
+Havana|Camila Cabello|2017
+Counting Stars|OneRepublic|2013
+Royals|Lorde|2013
+Wake Me Up|Avicii|2013
+Titanium|David Guetta + Sia|2011
+Party Rock Anthem|LMFAO|2011
+Moves Like Jagger|Maroon 5|2011
+Someone Like You|Adele|2011
+Blank Space|Taylor Swift|2014
+Shallow|Lady Gaga + Bradley Cooper|2018
+Dance Monkey|Tones and I|2019
+Blinding Lights|The Weeknd|2019
+Señorita|Shawn Mendes + Camila Cabello|2019
+Radioactive|Imagine Dragons|2012
+Gangnam Style|PSY|2012
+Thrift Shop|Macklemore + Ryan Lewis|2012
+Can't Stop the Feeling!|Justin Timberlake|2016
+Faded|Alan Walker|2015`,
+d20:`Levitating|Dua Lipa|2020
+drivers license|Olivia Rodrigo|2021
+As It Was|Harry Styles|2022
+Flowers|Miley Cyrus|2023
+Anti-Hero|Taylor Swift|2022
+Heat Waves|Glass Animals|2020
+Stay|The Kid LAROI + Justin Bieber|2021
+Bad Habits|Ed Sheeran|2021
+Shivers|Ed Sheeran|2021
+Save Your Tears|The Weeknd|2020
+good 4 u|Olivia Rodrigo|2021
+Montero (Call Me By Your Name)|Lil Nas X|2021
+Easy on Me|Adele|2021
+Unholy|Sam Smith + Kim Petras|2022
+Calm Down|Rema + Selena Gomez|2022
+Kill Bill|SZA|2022
+vampire|Olivia Rodrigo|2023
+Espresso|Sabrina Carpenter|2024
+Houdini|Dua Lipa|2023
+Beautiful Things|Benson Boone|2024
+Lose Control|Teddy Swims|2023
+Die With A Smile|Lady Gaga + Bruno Mars|2024
+APT.|ROSÉ + Bruno Mars|2024
+Birds of a Feather|Billie Eilish|2024
+Too Sweet|Hozier|2024
+Greedy|Tate McRae|2023
+Paint The Town Red|Doja Cat|2023
+Peaches|Justin Bieber|2021
+Industry Baby|Lil Nas X + Jack Harlow|2021
+Dynamite|BTS|2020
+Mood|24kGoldn|2020
+Water|Tyla|2023
+Last Night|Morgan Wallen|2023
+Please Please Please|Sabrina Carpenter|2024
+Not Like Us|Kendrick Lamar|2024
+Good Luck, Babe!|Chappell Roan|2024`
+};
+/* "A + B" = Zusammenarbeit (jeder Name zählt); "&" in Bandnamen (Earth, Wind & Fire) bleibt ein Name */
+const hitsOf=id=>(HITS[id]||'').split('\n').map(l=>l.split('|')).filter(x=>x.length===3).map(([title,a,year])=>{const artists=a.split(' + ');return {title,artist:artists.join(' & '),artists,year}});
+/* ---------- Offizielle Spotify-Playlists (Stand 25.11.2026, Titel|Interpreten;…|Spotify-Track-ID). Spotify gibt keine Hörproben heraus: Ton kommt von iTunes ---------- */
+const PL_DATE='2026-11-25';
+/* Deutsche Anime-Titelsongs aus "ANIME HITS – die deutschen Anime Titelsongs" (Filtr Germany): Titel|Anime (+Schreibweisen)|Spotify-ID; gesungen von Anime Allstars */
+const ANIME_PL={pid:'4pH0CU8LCtJP520cnrnIPt',perf:'Anime Allstars',list:`Leb deinen Traum|Digimon|1Ru8cW0XGfQjMU9hQW2Uts
+Der größte Träumer|Digimon|75GtJzAg3xS60Y14gQH6gN
+Wir drehen auf|Digimon|6aRJzglSuMYPGuPW9k858r
+Du wirst unbesiegbar sein|Dragonball Z;Dragon Ball Z|2r0cOGpsItuLqXO0WGwWCp
+Cha-La Head Cha-La|Dragonball Z;Dragon Ball Z|2lUrdZOzL6HNiM0DRfeb1D
+Die Legende|One Piece|7FQQS7M4iAZQYBjPlF0iXC
+Heller als Licht|Winx Club;Winx|4P1CT1bfTDQXeNuUpBH7q0
+Pokémon-Thema / Komm schnapp sie dir|Pokémon|4es7tZLsvmqc8kpyHOtHDI
+Wir werden siegen|Digimon|7rvp62XOwm18HLtA2h9f0U
+Sei frei|Digimon|5lGNmxRaiWxyzs1JGc39io
+Sorae|Dragonball GT;Dragon Ball GT|0SGg7mKEJoz3Iq5LcHJo4c
+Spiel dein Spiel|Digimon|2HPDIYyQ1TEfCBEVzLEvpx
+Nur Fragen in meinem Kopf|Detektiv Conan;Case Closed|4cZwCjraTXMYA38axqMEvp
+Ich werde da sein|Digimon|4PjpNIpV3A3snYuYrWyeHA
+Flieg durch die Zeit|Inu Yasha;InuYasha|3P0jfoD36mNkPfBtlDHE9W
+Sag das Zauberwort|Sailor Moon|20KaYzlVWFY5tFImVjfzgI
+Sie ist nicht zu fassen|Jeanne – Die Kamikaze-Diebin;Jeanne|5KdtPisrfBGUFZnsK37ixg
+Wenn das Feuer in dir brennt|Digimon|5DFF7sGSfTRWPL5Ewcr8PE
+Eine Vision|Digimon Tamers;Digimon|7KuwZX34DjoL7AuFevenlw
+Das Geheimnis der Dragonballs|Dragonball;Dragon Ball|0ywqu3jOPJKnEAaxcqaiza
+Wir sind die Gewinner|Pokémon|03SG8xiwwaCdoDPSEfYb1b
+Die Magie ist zurück|Winx Club;Winx|2SxupMmFl94AkrZ5N9pfkb
+Frei wie der Wind|Monster Rancher|0SjdfDH4dO8PWbju2j3r2F
+Die Hyper Spirit Digitation|Digimon|4eSmwflBFsHeAsGJdw2XlO
+Ins Licht|One Piece|6d4coUq41pMGtHBs73Mf3b
+Übers Meer|One Piece|4qGy3jSEMVA9s9fAJfphbs
+Mit aller Kraft (Truth)|Detektiv Conan;Case Closed|6EMTRJxOGopDAqD50cYhfc`};
+const PL={
+sp_at:{pid:'37i9dQZEVXbKNHh6NIXu36',list:`Last Christmas|Wham!|2FRnf9qhLbvw8fu4IBXx78
+Flower In A Hurricane (feat. Tame Impala, SZA, King Gizzard & the Lizard Wizard) [From GTAVI: Original Score]|Justice;Tame Impala;SZA;Grand Theft Auto VI;King Gizzard & The Lizard Wizard|4HCOHRCSQelz2GPX8iTamO
+All I Want for Christmas Is You|Mariah Carey|0bYg9bo50gSsH3LtXe2SQn
+365|Sampagne|2puYoLAcArVFbFUceFYlYX
+Housewife|Tate McRae|2sFepQNyl1WjpROruP8bJ0
+Merry Christmas Everyone|Shakin' Stevens|2TE4xW3ImvpltVU0cPcKUn
+Stop The Wedding!|Ashe|7MOO89Qv9AV7VZkt5mcqA8
+Jingle Bell Rock|Bobby Helms|7vQbuQcyTflfCIOu3Uzzya
+Snowman|Sia|7uoFMmxln0GPXQ0AcCBXRq
+Santa Tell Me|Ariana Grande|0lizgQ7Qw35od7CYaoMBZb
+Rockin' Around The Christmas Tree|Brenda Lee|2EjXfH91m7f8HiJN1yQg97
+Feliz Navidad|José Feliciano|0oPdaY4dXtc3ZsaG17V972
+Underneath the Tree|Kelly Clarkson|3nAp4IvdMPPWEH9uuXFFV5
+It's Beginning to Look a Lot like Christmas|Michael Bublé|1rv46mRwDqMEhOBZ7vODg3
+Mr. Brightside|The Killers|003vvx7Niy0yvhvHt4a68B
+Let It Snow! Let It Snow! Let It Snow!|Dean Martin|2uFaJJtFpPDc5Pa95XzTvg
+Burn This Shit Down (from GTAVI: The Album)|Travis Scott;Grand Theft Auto VI|30YpKShBDGUAGfUx2BfVIb
+Babydoll|Jamie Miller|1o9mAOmNm3wT2NdyGV1Ard
+Happy Xmas (War Is Over) - Remastered 2010|John Lennon;Yoko Ono|27RYrbL6S02LNVhDWVl38b
+Driving Home for Christmas - 2019 Remaster|Chris Rea|27qAMKrDdKEs8HDXcvR24R
+Just Give Me a Reason (feat. Nate Ruess)|P!nk;Nate Ruess|1mKXFLRA179hdOWQBwUk9e
+Shotta's.|Season 25|1ApUYfDejOBvrTnar2Wyf3
+Mistletoe|Justin Bieber|7xapw9Oy21WpfEcib2ErSA
+My Body Isn't Ready|sombr|79RJg6MqIJlBuedcMqB9F0
+Ain't In LA|ADÉLA|6U9VpmP3dEinuezxCJ2Zg9
+Wonderful Dream (Holidays Are Coming) - Radio Version|Melanie Thornton|0SvD6EdetxVtXei2JhkV4B
+Wonderful Christmastime - Edited Version / Remastered 2011|Paul McCartney|1SV1fxF65n9NhRHp3KlBuu
+The One That Got Away|Katy Perry|2009X8GyWTqyxIdzAEYW6N
+It's the Most Wonderful Time of the Year|Andy Williams|5hslUAKq9I9CG2bAulFkHN
+Self Aware|Temper City|4qW3BbQAwZsrnu8a3ZRdyT
+Do They Know It's Christmas? - 1984 Version|Band Aid|4Yg2w0P29BBBMixyeNjDtj
+BLACK (feat. Jazeek, Luciano, THIZZY52, reezy)|Bantu Nation;Nu51;G-Mac;Des;Jazeek;Luciano;reezy;THIZZY52|4zd9RlMM0M43UE0ZoRFH6h
+arm um mich|CEDDO|5jRvFqocteQ2pgwdbST4AN
+Sleigh Ride|The Ronettes|7fUYUcWy853HS8YJn0b3Sr
+the cure|Olivia Rodrigo|55pBIZO1cqoldeqpp5WR7H
+FLÜGEL|Sido|5LkjTiiR368ZNlIZbCe7yV
+Mama - Remix|Symba|69PI6qcKE6c90NCjPHHQnp
+Merry Christmas|Ed Sheeran;Elton John|3bH2Eu9A9ymI4UnGHRmoXg
+Verschwommen|Ski Aggu;Ericson|31vk09XYn5aKoz54RQPTMk
+In der Weihnachtsbäckerei|Rolf Zuckowski|7gcKoI9KokClK9ZUjNFgZa
+Holly Jolly Christmas|Michael Bublé|6tjituizSxwSmBB5vtgHZE
+Movin' To The Sun|HUGEL;Ultra Naté|4vTsKN15Kqo3Geo9r7FhAN
+Sweater Weather|The Neighbourhood|0cQVqPuHQP4KEwc7ZUQmj6
+Christmas Time|Bryan Adams|7LoFMtL7hxP9tr5HYyyUrJ
+Thank God It's Christmas|Queen|2AEjZQblAZwdbcYA1qiexM
+Hallelujah|Pentatonix|550rQQCGkrTzvp4SfpOPzx
+Beauty And A Beat|Justin Bieber;Nicki Minaj|6QFCMUUq1T2Vf5sFUXcuQ7
+TRIPPIN|BUNT.;Mapei|3p4nKrnEv1LprXB3SjoYtU
+BbY WOW|KAROL G;Judeline;rusowsky|3h5T5JypYU7huFiVYhv1dr
+Nicole Kidman|ADÉLA|70cHKK8bHAfJrOGVnfRG9J`},
+sp_de:{pid:'37i9dQZEVXbJiZcmkrIHGU',list:`365|Sampagne|2puYoLAcArVFbFUceFYlYX
+Flower In A Hurricane (feat. Tame Impala, SZA, King Gizzard & the Lizard Wizard) [From GTAVI: Original Score]|Justice;Tame Impala;SZA;Grand Theft Auto VI;King Gizzard & The Lizard Wizard|4HCOHRCSQelz2GPX8iTamO
+Last Christmas|Wham!|2FRnf9qhLbvw8fu4IBXx78
+Housewife|Tate McRae|2sFepQNyl1WjpROruP8bJ0
+All I Want for Christmas Is You|Mariah Carey|0bYg9bo50gSsH3LtXe2SQn
+Merry Christmas Everyone|Shakin' Stevens|2TE4xW3ImvpltVU0cPcKUn
+WAS HAST DU MIT MIR GEMACHT|Helene Fischer|7ez3IUR4Zk7GKVzMcFhsxH
+Stop The Wedding!|Ashe|7MOO89Qv9AV7VZkt5mcqA8
+Rockin' Around The Christmas Tree|Brenda Lee|2EjXfH91m7f8HiJN1yQg97
+Santa Tell Me|Ariana Grande|0lizgQ7Qw35od7CYaoMBZb
+Burn This Shit Down (from GTAVI: The Album)|Travis Scott;Grand Theft Auto VI|30YpKShBDGUAGfUx2BfVIb
+It's Beginning to Look a Lot like Christmas|Michael Bublé|3it2BvJfyhPEWF3kD2TZJ1
+Snowman|Sia|7uoFMmxln0GPXQ0AcCBXRq
+BLACK (feat. Jazeek, Luciano, THIZZY52, reezy)|Bantu Nation;Nu51;G-Mac;Des;Jazeek;Luciano;reezy;THIZZY52|4zd9RlMM0M43UE0ZoRFH6h
+Underneath the Tree|Kelly Clarkson|3nAp4IvdMPPWEH9uuXFFV5
+Shotta's.|Season 25|1ApUYfDejOBvrTnar2Wyf3
+Mr. Brightside|The Killers|003vvx7Niy0yvhvHt4a68B
+Jingle Bell Rock|Bobby Helms|7vQbuQcyTflfCIOu3Uzzya
+Babydoll|Jamie Miller|1o9mAOmNm3wT2NdyGV1Ard
+FLÜGEL|Sido|5LkjTiiR368ZNlIZbCe7yV
+Feliz Navidad|José Feliciano|0oPdaY4dXtc3ZsaG17V972
+Let It Snow! Let It Snow! Let It Snow!|Dean Martin|2uFaJJtFpPDc5Pa95XzTvg
+Wonderful Dream (Holidays Are Coming) - Radio Version|Melanie Thornton|0SvD6EdetxVtXei2JhkV4B
+Driving Home for Christmas - 2019 Remaster|Chris Rea|27qAMKrDdKEs8HDXcvR24R
+In der Weihnachtsbäckerei|Rolf Zuckowski|5RxYjZmEaCYgYZ5Yht7Xc7
+Ain't In LA|ADÉLA|6U9VpmP3dEinuezxCJ2Zg9
+Just Give Me a Reason (feat. Nate Ruess)|P!nk;Nate Ruess|1mKXFLRA179hdOWQBwUk9e
+Verschwommen|Ski Aggu;Ericson|31vk09XYn5aKoz54RQPTMk
+Self Aware|Temper City|4qW3BbQAwZsrnu8a3ZRdyT
+GAUNA SPORT|PAPKE|0HqFIHt5xSHaThDQnQ18sP
+EISBERG|HARDWICK|7xNm3nBTEQG7tK5aB2ndDE
+Mama - Remix|Symba|69PI6qcKE6c90NCjPHHQnp
+Happy Xmas (War Is Over) - Remastered 2010|John Lennon;Yoko Ono|27RYrbL6S02LNVhDWVl38b
+BbY WOW|KAROL G;Judeline;rusowsky|3h5T5JypYU7huFiVYhv1dr
+arm um mich|CEDDO|5jRvFqocteQ2pgwdbST4AN
+The One That Got Away|Katy Perry|2009X8GyWTqyxIdzAEYW6N
+Verschwommen x Von hier an blind|Ski Aggu;Wir sind Helden;Ericson;Philemon|1xuBGilhARR8eVh0Spww0R
+Movin' To The Sun|HUGEL;Ultra Naté|4vTsKN15Kqo3Geo9r7FhAN
+ISSA|Sido|7medoAnENNaeVAHQbGcOMK
+Mistletoe|Justin Bieber|7xapw9Oy21WpfEcib2ErSA
+Sweater Weather|The Neighbourhood|2QjOHCTQ1Jl3zawyYOpxh6
+Wonderful Christmastime - Edited Version / Remastered 2011|Paul McCartney|1SV1fxF65n9NhRHp3KlBuu
+Beauty And A Beat|Justin Bieber;Nicki Minaj|6QFCMUUq1T2Vf5sFUXcuQ7
+7 MANN|HARDWICK|1KGQmd5UoLQ8ami2RyNFJJ
+the cure|Olivia Rodrigo|55pBIZO1cqoldeqpp5WR7H
+UNETHICAL|Faouzia|7G8EmDx7L5zRHb6rBJDqEG
+Dai Dai|Shakira;Burna Boy|0kosUz0jePvjiz4ctmR6wL
+In the End|Linkin Park|60a0Rd6pjrkxjPbaKzXjfq
+It's the Most Wonderful Time of the Year|Andy Williams|5hslUAKq9I9CG2bAulFkHN
+Von hier an blind|Wir sind Helden|6XYydpbZMrgQbZdv5J31oU`},
+sp_gl:{pid:'37i9dQZEVXbMDoHDwVN2tF',list:`Flower In A Hurricane (feat. Tame Impala, SZA, King Gizzard & the Lizard Wizard) [From GTAVI: Original Score]|Justice;Tame Impala;SZA;Grand Theft Auto VI;King Gizzard & The Lizard Wizard|4HCOHRCSQelz2GPX8iTamO
+Stop The Wedding!|Ashe|7MOO89Qv9AV7VZkt5mcqA8
+BbY WOW|KAROL G;Judeline;rusowsky|3h5T5JypYU7huFiVYhv1dr
+Housewife|Tate McRae|2sFepQNyl1WjpROruP8bJ0
+the cure|Olivia Rodrigo|55pBIZO1cqoldeqpp5WR7H
+Last Christmas|Wham!|2FRnf9qhLbvw8fu4IBXx78
+Suzuki (from GTAVI: The Album)|Fuerza Regida;Grand Theft Auto VI|6VDw2mGBIa4csypjOhS6JT
+All I Want for Christmas Is You|Mariah Carey|0bYg9bo50gSsH3LtXe2SQn
+Nicole Kidman|ADÉLA|70cHKK8bHAfJrOGVnfRG9J
+Ain't In LA|ADÉLA|6U9VpmP3dEinuezxCJ2Zg9
+Babydoll|Jamie Miller|1o9mAOmNm3wT2NdyGV1Ard
+The One That Got Away|Katy Perry|2009X8GyWTqyxIdzAEYW6N
+back to friends|sombr|7qjZnBKE73H4Oxkopwulqe
+Earrings|Malcolm Todd|0eAuGrXyGFYwur9ARUe7LJ
+Just Give Me a Reason (feat. Nate Ruess)|P!nk;Nate Ruess|1mKXFLRA179hdOWQBwUk9e
+Beauty And A Beat|Justin Bieber;Nicki Minaj|6QFCMUUq1T2Vf5sFUXcuQ7
+stupid song|Olivia Rodrigo|49j6SvuvWfbEKZKzsHCdLJ
+Sweater Weather|The Neighbourhood|2QjOHCTQ1Jl3zawyYOpxh6
+Snowman|Sia|7uoFMmxln0GPXQ0AcCBXRq
+Man I Need|Olivia Dean|0mYXRQpTGjaLJt1l9MY4ps
+Self Aware|Temper City|4qW3BbQAwZsrnu8a3ZRdyT
+SWIM|BTS|68lbSrXDORS51pmyjZv712
+Jingle Bell Rock|Bobby Helms|7vQbuQcyTflfCIOu3Uzzya
+Burn This Shit Down (from GTAVI: The Album)|Travis Scott;Grand Theft Auto VI|30YpKShBDGUAGfUx2BfVIb
+Rockin' Around The Christmas Tree|Brenda Lee|2EjXfH91m7f8HiJN1yQg97
+Great Expectation|SIENNA SPIRO|7ujApz6iFP3PmKIDGcaGbe
+Iris|The Goo Goo Dolls|4DPdJvSMB6hmrjgC5eC85d
+Die With A Smile|Lady Gaga;Bruno Mars|7so0lgd0zP2Sbgs2d7a1SZ
+Santa Tell Me|Ariana Grande|0lizgQ7Qw35od7CYaoMBZb
+End of Beginning|Djo|3qhlB30KknSejmIvZZLjOD
+Choosin' Texas|Ella Langley|7scFxt9VhL4FJwuPSfRlfN
+Treat You Better|Shawn Mendes|3QGsuHI8jO1Rx4JWLUh9jd
+Loser|Tame Impala|7bxaFZ1O3cHkgLKMsdC3xR
+Love Me Not|Ravyn Lenae|4WFgvKVfEhb3IUAFGrutTR
+Mr. Brightside|The Killers|003vvx7Niy0yvhvHt4a68B
+Creep|Radiohead|70LcF31zb1H0PyJoS1Sx1r
+Sailor Song|Gigi Perez|21IYMdzTrzSe191Cy5eMap
+Coming Up Roses|Harry Styles|0QPdjsMOUhwouq1NS3HwfQ
+Underneath the Tree|Kelly Clarkson|3nAp4IvdMPPWEH9uuXFFV5
+I Wanna Be Yours|Arctic Monkeys|5XeFesFbtLpXzIVDNQP22n
+Babydoll|Dominic Fike|7yNf9YjeO5JXUE3JEBgnYc
+Every Breath You Take|The Police|1JSTJqkT5qHq8MDJnJbRE1
+Olimpo|Neton Vega;Fuerza Regida|0vGKL7wzfkhzGEJScbYt7N
+Alfaaz|Hamza Malik;Zain Zohaib|0tW2gwaRzFQQrgr2UCO56G
+One Of The Girls (with JENNIE, Lily Rose Depp)|The Weeknd;JENNIE;Lily-Rose Depp|7CyPwkp0oE8Ro9Dd5CUDjW
+hate that i made you love me|Ariana Grande|3iy2QuCtCzpWnR6tia39AB
+Ordinary|Alex Warren|2RkZ5LkEzeHGRsmDqKwmaJ
+deja vu|Olivia Rodrigo|6HU7h9RYOaPRFeh0R3UeAr
+Sign of the Times|Harry Styles|5Ohxk2dO5COHF1krpoPigN
+BIRDS OF A FEATHER|Billie Eilish|6dOtVTDdiauQNBQEDOtlAB`},
+sp_tth:{pid:'37i9dQZF1DXcBWIGoYBM5M',list:`Flower In A Hurricane (feat. Tame Impala, SZA, King Gizzard & the Lizard Wizard) [From GTAVI: Original Score]|Justice;Tame Impala;SZA;Grand Theft Auto VI;King Gizzard & The Lizard Wizard|4HCOHRCSQelz2GPX8iTamO
+Housewife|Tate McRae|2sFepQNyl1WjpROruP8bJ0
+Stop The Wedding!|Ashe|3zOYmiNOuyDL0ClxJcEJ0T
+BbY WOW|KAROL G;Judeline;rusowsky|3h5T5JypYU7huFiVYhv1dr
+Nicole Kidman|ADÉLA|70cHKK8bHAfJrOGVnfRG9J
+Earrings|Malcolm Todd|0eAuGrXyGFYwur9ARUe7LJ
+Babydoll|Jamie Miller|1o9mAOmNm3wT2NdyGV1Ard
+the cure|Olivia Rodrigo|4EoJ151oQ5jY48z4RhSE96
+Great Expectation|SIENNA SPIRO|7ujApz6iFP3PmKIDGcaGbe
+Loser|Tame Impala|7bxaFZ1O3cHkgLKMsdC3xR
+hate that i made you love me|Ariana Grande|20jbSiX29FDX4oQxBXyUEi
+Go Easy (from GTAVI: The Album)|Dua Lipa;Grand Theft Auto VI|7koaKeYj2Xkw1vItkRUlX4
+Coming Up Roses|Harry Styles|0QPdjsMOUhwouq1NS3HwfQ
+Choosin' Texas|Ella Langley|65DbTqJKhbwqYbZ1Okr0rc
+Man I Need|Olivia Dean|1qbmS6ep2hbBRaEZFpn7BX
+Self Aware|Temper City|4qW3BbQAwZsrnu8a3ZRdyT
+Patient Zero|Taylor Swift|11hcBLPtbMp4aQI6zGQLub
+Dai Dai|Shakira;Burna Boy|0kosUz0jePvjiz4ctmR6wL
+Babydoll|Dominic Fike|7yNf9YjeO5JXUE3JEBgnYc
+expectations (feat. Chappell Roan)|Olivia Rodrigo;Chappell Roan|3XmwAZpIMNpTJy8faw3ajD
+Ain't In LA|ADÉLA|02HyFYmpzt02VJ8k0CqxKj
+brand new chanel$|Slayyyter|3FZoov0ORtnr8TznSNI1y2
+Animal|KATSEYE|3ouNEk0tv5TTi8VWMe1xbX
+Rein Me In (with Olivia Dean)|Sam Fender;Olivia Dean|7MZHqgTVTnN6xZGYAcEEAf
+WHERE IS MY HUSBAND!|RAYE|55lijDD6OAjLFFUHU9tcDm
+Risk It All|Bruno Mars|5y2ijHECwFYWqcAHKTZgzD
+UNETHICAL|Faouzia|6QKpHmO41jkd9pTp0FfmHs
+Orbiter|Noah Kahan|4W6yulge3h7FSy0zGFrNKs
+stupid song|Olivia Rodrigo|4LfCY65LvojKjWEnU7fNN4
+nothing|Steve Lacy|3lIHa4fUwNKOCSS5k3Za0i
+Raindance (feat. Tems)|Dave;Tems|3oTuTpF1F3A7rEC6RKsMRz
+Janice STFU|Drake|514joG57v4yKTsfQmz7stz
+DtMF|Bad Bunny|3sK8wGT43QFpWrvNQsrQya
+Boston|STELLA LEFTY|36idurZmYRjJ56KQ8JD9bN
+Lost in It|Gracie Abrams|3DS1UrDXwnpnYZsLjNnugt
+STORM II|GENER8ION;Yung Lean|0FZd4IaxB12sUTKSUUGwWq
+Jamaican (Bam Bam)|HUGEL;SOLTO (FR)|7e4zDInS6tA2jwzphvs2Ay
+Stateside + Zara Larsson|PinkPantheress;Zara Larsson|1DwscornXpj8fmOmYVlqZt
+You’re Under Arrest|ILLIT|0pMoUGdpD8nupNP1mSdZUn
+So Easy (To Fall In Love)|Olivia Dean|6sGIMrtIzQjdzNndVxe397
+Lies (feat. Lana Del Rey)|Zach Bryan;Lana Del Rey|4EVSMqqVEehvyyOBmjNTlA
+Homewrecker|sombr|7tICCrK3CcyRFKza7yrR0z
+Suzuki (from GTAVI: The Album)|Fuerza Regida;Grand Theft Auto VI|6VDw2mGBIa4csypjOhS6JT
+Stuck|LANY|0GfWxo8gFJKgQ96tBrq3qo
+bloodstream|Alyssa Grace|2oWFJJW9d1bIra3zHjR6GO
+IMPULSIVE|Thekidszn|4TnnvhiNjsYdcHxODzNiKA
+NOBLE|F3miii|2LSmH4vxyRhkJ2pPqcmkXw
+Midnight Sun|Zara Larsson|37UCSVSqiPGdR1DijOFyYY
+WHITE KEYS|Dominic Fike|5ViLKrbyL3HD6wsq3AB9eI
+SWIM|BTS|68lbSrXDORS51pmyjZv712`},
+sp_rap:{pid:'37i9dQZF1DX0XUsuxWHRQd',list:`AHH YEA|Playboi Carti|5tLZfwzwK8KxoBsNwbNFDI
+pop it|Gunna|3LVkyYg0PSo8XInTPKKhZM
+I LIKE IT (feat. Loe Shimmy)|BigXthaPlug;Loe Shimmy|27OOVdqE1aZI6scIxeES0T
+From The Back (Remix)(feat. Chris Brown)|Lil Baby;Chris Brown|1CwME5YfThbxTwajGsoxUg
+Ya Hit (feat. Drake, Travis Scott & Loe Shimmy)|Future;Drake;Travis Scott;Loe Shimmy|76jR5C9oKb1DJR3rab6dGV
+Spinnin (feat. 21 Savage)|Young Nudy;21 Savage|6u82jr3MnmUbG1th452h4u
+Party With The Boys|Don Toliver|5d2Sj3lMKJFefwU26GInQu
+LITE (feat. Belly Gang Kushington, Lil Wayne) (remix)|BigXthaPlug;Belly Gang Kushington;Lil Wayne|1AUj4yrSMAGEqglfg3r5kK
+I Did|Offset|2LEMAgY1p14F1cwKu6mqaY
+Airbender|Anderson .Paak;Cordae|4xBSR1MvDskoAGOwQERjX8
+Just Might Go (feat. Travis Scott)|Yung Miami;Travis Scott|4b4XGnysKKSNZk2UqItJX1
+Cold Shoulder (feat. Don Toliver & Yebba)|Drake;Don Toliver;Yebba|50GVx8sCc1TDKHXumgYqEO
+Every Night (feat. Don Toliver)|Offset;Don Toliver|3BDhcu7pO83YKd7W80498k
+Jiggly Bow Bow (with Sexyy Red)|GloRilla;Sexyy Red|5WUaJ72FfYy1mQRWaLmOtn
+Mr. Do Something|Lil Baby|76NXZbJq6nsXOHR4iJDbZY
+TF?|Don Toliver|4AUAOxJflfzmblig7NrqGN
+OK|Belly Gang Kushington|1h35GXVhetKtQU3JfntPpO
+Quebec|Drake|67DgVQlvQ0qilSBN1hdkKN
+COUNT UP|Gunna|77er9Mx3nLca8RcfpGrgvv
+BA (feat. Future)|Quavo;Future|4dcIixtgEW2bs2RapmQlQ3
+MISS MY DAWG (feat. Drake)|Yeat;Drake|0r1Az9a4ReL7dpBvtHjq5A
+Left Wrist|BossMan Dlow|0gcAyqZDuk9KzKHMYDibtj
+Who Dat Is|Young Nudy|5JfeDWN5DQTM0sWWt4fuQm
+WTF GOIN (feat. 21 Savage)|Belly Gang Kushington;21 Savage|0a5qYlqZgVqynD4lsGwvPT
+Life Of the Party (L.O.T.P)|Lil Baby|0pM5aEb8C8DWYdtRl5SNyu
+Thin Ice|Megan Thee Stallion|30kdhH71QYFC1WBBz89chu
+GASS (feat. Travis Scott)|Nemzzz;Travis Scott|4TtFvGGps7haO0XbmhVz2y
+Bandit|EsDeeKid|5xqqwC86B6OHPdLMekNIm4
+BIG 5|Key Glock|5S5gF7ujCupq2bmZMhAvmJ
+WELCOME (feat. Eminem)|IDK;Eminem;J Dilla|5xYS6MQKWWdMYg63hrwIiM
+Wanna Be Free (feat. G Herbo)|Meek Mill;G Herbo|52blwVMCkXvyyNAEW0JGv9
+Live and Die|French Montana;Max B;Stove God Cooks|6iwrQJKw5jXclaI9tEV6Sf
+Solar Eclipse (feat. Don Toliver)|Drake;Don Toliver|4IAWZw00ZI9DLKDjesx86u
+Channel 13|Mac Miller|5m7sf4hPlvHByTBbyRNrd1
+WOAH|NAV;Young Thug|5CDG6PmpbnHK77nx4m6YA2
+Something I Need|Offset|7CLcUDZNAIEJVmQOFqMON8
+Lil Krazy|Yeat;Lyfestyle Corporation|3301sy6RP2XMn67qrjzY0y
+DON PISTOLA|Westside Gunn;Benny The Butcher;Conway the Machine|00sREMzYzD6EUJ7HfF4EFP
+A Week In Paris|2 Chainz|5AaPqbsV9RXAD6I8vTyXeq
+Spend Dat (feat. Lil Baby & Kodak Black) - Remix|Yung Miami;Lil Baby;Kodak Black|7rPM3CAKNy9Pf09k1Fnqhm
+BURN (feat. Ava Max)|BigXthaPlug;Ava Max|1alX84LuLflUU7n4ow0aSM
+Yall make me sick|Gucci Mane|5KM54DJrVhVYvC1zZgnxik
+Backwards (feat. T.I.)|Quavo;T.I.|0p7ubMwKZaSE6RhIo8QN9J
+Don’t Chart (from GTAVI: The Album)|Cardi B;Grand Theft Auto VI|4NaBitL0J4PBSODIL1sUg7
+Reap What You Sow|Pooh Shiesty|02FWtiqTvM6eYZPd9NEmsM
+Shroom Clouds (feat. reggie & Jeremih)|A$AP Rocky;reggie;Jeremih|3V1MhUIvoXig2YrrBg0gJH
+Around Me|Noodah05|5ozQ7ysuXTpJwbqx7GvoRY
+Rain (feat. Skilla Baby)|Tee Grizzley;Ashanti;Skilla Baby|3XXytWautscZk8JZNhxQ5a
+Look Like My Mama|AZ Chike;Tyler, The Creator|4JNrstEcCCQRYys76YYzEq
+TOO SOON (feat. Babyface)|Jack Harlow;Babyface|1FcuNoGjKXQ7XvwuV0B9ke`},
+sp_rock:{pid:'37i9dQZF1DWXRqgorJj26U',list:`Dreams - 2004 Remaster|Fleetwood Mac|0ofHAoxe9vBkTCp2UQIavz
+Stairway to Heaven - Remaster|Led Zeppelin|0RO9W1xJoUEpq5MEelddFb
+Another One Bites The Dust - Remastered 2011|Queen|57JVGBtBLCfHw2muk5416J
+Blitzkrieg Bop - 2016 Remaster|Ramones|4KcH1ZRV2W1q7Flq0QqC76
+Come As You Are|Nirvana|4P5KoWXOxwuobLmHXLMobV
+House Of The Rising Sun|The Animals|61Q9oJNd9hJQFhSDh6Qlap
+Thunderstruck|AC/DC|57bgtoPSgt236HzfBOd8kj
+Purple Rain|Prince|54X78diSLoUDI3joC2bjMz
+One Way Or Another - Remastered 2001|Blondie|5Th6EdNVhxp0TPX41ZLZk6
+Wish You Were Here|Pink Floyd|3l9u6a1jn2naA3xYyT0WGe
+Paint It, Black|The Rolling Stones|63T7DJ1AFDD6Bn8VzG6JE8
+Creep|Radiohead|70LcF31zb1H0PyJoS1Sx1r
+Paranoid - 2012 - Remaster|Black Sabbath|1Y373MqadDRtclJNdnUXVc
+Behind Blue Eyes - Original Album Version|The Who|6Qg7cgN1oZ5mG5nZe9UG0X
+Dream On|Aerosmith|5MxNLUsfh7uzROypsoO5qe
+Zombie|The Cranberries|2IZZqH4K02UIYg5EohpNHF
+Have You Ever Seen The Rain|Creedence Clearwater Revival|2LawezPeJhN4AWuSB0GtAU
+Bohemian Rhapsody - Remastered 2011|Queen|1AhDOtG9vPSOmsWgNW0BEY
+Hotel California - 2013 Remaster|Eagles|40riOy7x9W7GXjyGp4pjAv
+Seven Nation Army|The White Stripes|3dPQuX8Gs42Y7b454ybpMR
+I Love Rock 'N Roll|Joan Jett & the Blackhearts|2Cdvbe2G4hZsnhNMKyGrie
+Enter Sandman|Metallica|5BIMPccDwShpXq784RJlJp
+Livin' On A Prayer|Bon Jovi|0J6mQxEZnlRt9ymzFntA6z
+Crazy Train|Ozzy Osbourne|1Lm6B6aXsBhcsxrimyhkJb
+Whole Lotta Love - 1990 Remaster|Led Zeppelin|0hCB0YR03f6AmQaHbwWDe8
+Smoke on the Water|Deep Purple|5SAUIWdZ04OxYfJFDchC7S
+You Really Got Me|The Kinks|1oG2vWELiGjIqxwqGcyqwF
+Psycho Killer - 2005 Remaster|Talking Heads|1i6N76fftMZhijOzFQ5ZtL
+Wonderwall (Remastered)|Oasis|5wj4E6IsrVtn8IBJQOd0Cl
+Sweet Child O' Mine|Guns N' Roses|7snQQk1zcKl8gZ92AnueZW
+Jump - 2015 Remaster|Van Halen|5FqYA8KfiwsQvyBI4IamnY
+Losing My Religion|R.E.M.|4d9RTWdrFLVAGhdzvqxkwn
+Scar Tissue|Red Hot Chili Peppers|1G391cbiT3v3Cywg8T7DM1
+Kickstart My Heart|Mötley Crüe|7GonnnalI2s19OCQO1J7Tf
+Sultans of Swing|Dire Straits|6cr6UDpkjEaMQ80OjWqEBQ
+(I Can't Get No) Satisfaction - Mono|The Rolling Stones|2PzU4IB8Dr6mxV3lHuaG34
+Every Breath You Take - Remastered 2003|The Police|2sXp9Qmvc7mRaDBjBgcGGi
+Long Cool Woman (In a Black Dress) - 1999 Remaster|The Hollies|5UwbnHhjnbinJH8TefuQfN
+Everlong|Foo Fighters|5UWwZ5lm5PKu6eKsHAGxOk
+Don't Stop Believin'|Journey|4bHsxqR3GMrXTxEPLuK5ue
+La Grange - 2005 Remaster|ZZ Top|70YvYr2hGlS01bKRIho1HM
+Dust in the Wind|Kansas|6zeE5tKyr8Nu882DQhhSQI
+Edge of Seventeen - 2016 Remaster|Stevie Nicks|5LNiqEqpDc8TuqPy79kDBu
+Hurricane|Bob Dylan|1lqMLr9Wj7SM2F9AikGcxN
+Runaway|Bon Jovi|0X1sqQ652p1sceKM2nJlIJ
+Golden Years - 2016 Remaster|David Bowie|4JRem7xHp2l0kmUvt9zCKu
+Another Brick in the Wall, Pt. 2|Pink Floyd|4gMgiXfqyzZLMhsksGmbQV
+Fortunate Son|Creedence Clearwater Revival|5e6x5YRnMJIKvYpZxLqdpH
+Smells Like Teen Spirit|Nirvana|5ghIJDpPoe3CfHMGu71E6T
+November Rain - 2022 Version|Guns N' Roses|5O4Gs450ApGmBTGypjWDeQ
+More Than a Feeling|Boston|32kgOw8wejH7zUhtXCM8DH
+Riders on the Storm|The Doors|14XWXWv5FoCbFzLksawpEe
+Basket Case|Green Day|6L89mwZXSOwYl76YXfX13s
+Born in the U.S.A.|Bruce Springsteen|0dOg1ySSI7NkpAe89Zo0b9
+Under Pressure - Remastered 2011|Queen;David Bowie|2aSFLiDPreOVP6KHiWk4lF
+Rocket Man (I Think It's Going To Be A Long, Long Time)|Elton John|3gdewACMIVMEWVbyb8O9sY
+Sweet Home Alabama|Lynyrd Skynyrd|4CJVkjo5WpmUAKp3R44LNb
+Changes - 2013 Remaster|Black Sabbath|3b7wNR330iKhql9dEdbNci
+Rock You Like a Hurricane - 2015 - Remaster|Scorpions|2fICdpdRotwfmGYzvs8Ngf
+Free Bird|Lynyrd Skynyrd|4JNi40t7xR5bO3PWxRkiPN
+In the Air Tonight - 2015 Remaster|Phil Collins|18AXbzPzBS8Y3AkgSxzJPb
+Mama, I'm Coming Home|Ozzy Osbourne|0S3gpZzlT9Hb7CCSV2owX7
+Bitter Sweet Symphony - Remastered 2016|The Verve|57iDDD9N9tTWe75x6qhStw
+Come Together - Remastered 2009|The Beatles|2EqlS6tkEnglzr7tkKAAYD
+Until It Sleeps - Remastered|Metallica|1wzbCuuomhYNtk1ACVo9RA
+Mary Jane's Last Dance|Tom Petty and the Heartbreakers|5eYwDBLucWfWI5KsV7oYX2
+You Really Got Me - 2015 Remaster|Van Halen|0upLyFR8Rr52ZpMp5esQoq
+Sharp Dressed Man - 2008 Remaster|ZZ Top|1UBQ5GK8JaQjm5VbkBZY66
+The Chain|Fleetwood Mac|2X6gdRlGOQgfaXU9ALUQFQ
+I Hate Myself for Loving You|Joan Jett & the Blackhearts|2HXixVqzzm9rEUIMAWzshl
+Even Flow|Pearl Jam|6QewNVIDKdSl8Y3ycuHIei
+Black Magic Woman - Single Version|Santana|4YMQXzscifAREG0a7KNGhB
+American Woman - 7" Single Version|The Guess Who|0emHuukZSuaOzOlsAWHj2W
+Under the Bridge|Red Hot Chili Peppers|3d9DChrdc6BOeFsbrZ3Is0
+Sunshine Of Your Love|Cream|5y4761pjcksXs1hNsCmc4n
+White Wedding - Pt. 1|Billy Idol|1gzIbdFnGJ226LTl0Cn2SX
+You Shook Me All Night Long|AC/DC|2SiXAy7TuUkycRVbbWDEpo
+Are You Gonna Go My Way|Lenny Kravitz|45Ia1U4KtIjAPPU7Wv1Sea
+Layla - 40th Anniversary Version / 2010 Remastered|Derek & The Dominos|3k9i7UzeSUYWIfUZFeFDUd
+Immigrant Song - Remaster|Led Zeppelin|78lgmZwycJ3nzsdgmPPGNx
+Where Is My Mind? - 2007 Remaster|Pixies|7wCmS9TTVUcIhRalDYFgPy
+Highway to Hell|AC/DC|2zYzyRzz6pRmhPzyfMEC8s
+Black Hole Sun|Soundgarden|2EoOZnxNgtmZaD8uUmz2nD
+Fly Away|Lenny Kravitz|1OxcIUqVmVYxT6427tbhDW
+Master of Puppets (Remastered)|Metallica|54bm2e3tk8cliUz3VSdCPZ
+Here I Go Again - 2018 Remaster|Whitesnake|1qOU8KzFifXE9YrgjVwYvc
+Bang a Gong (Get It On) - 2003 Remaster|T. Rex|6FsQrRpBLgsrFeAeiQqytm
+All Day and All of the Night|The Kinks|3okPiJwW5nCLpug12sCL4p
+All Right Now|Free|7IhkWF9zpiYKlU7CxHxYT9
+Welcome To The Jungle|Guns N' Roses|0eFvoRSTTaR2q8bSWVjwfp
+Iron Man - 2012 - Remaster|Black Sabbath|3IOQZRcEkplCXg6LofKqE9
+I Wanna Rock|Twisted Sister|70Z9t1qhytWtG4cCmmi7mU
+Won't Get Fooled Again - Original Album Version|The Who|7iLGljK0LNpGamQQEOuCRC
+Seek & Destroy (Remastered)|Metallica|5DrNFzZZZVfXaEZCaceKnp
+Message In A Bottle|The Police|1oYYd2gnWZYrt89EBXdFiO
+Detroit Rock City|KISS|3uz0O62HqYoyRiWZjS61KK
+Life in the Fast Lane - 2013 Remaster|Eagles|6gXrEUzibufX9xYPk3HD5p
+Don't Cry (Original)|Guns N' Roses|2N2yrmodOnVF10mKvItC9P
+Somebody To Love - Remastered 2011|Queen|3vCHmbyOgc6pgwLUWfU4pF
+Bad Moon Rising|Creedence Clearwater Revival|6NxsCnLeLd8Ai1TrgGxzIx`},
+sp_80s:{pid:'37i9dQZF1DX4UtSsGT1Sbe',list:`Thriller|Michael Jackson|2LlQb7Uoj1kKyGhlkBf9aC
+Take on Me|a-ha|2WfaOiMkCvy7F5fcp2zZ8L
+Heaven Is A Place On Earth|Belinda Carlisle|37Q5anxoGWYdRsyeXkkNoI
+Total Eclipse of the Heart|Bonnie Tyler|7wuJGgpTNzbUyn26IOY6rj
+Like a Prayer|Madonna|2v7ywbUzCgcVohHaKUcacV
+Livin' On A Prayer|Bon Jovi|37ZJ0p5Jm13JPevGcx4SkF
+Born in the U.S.A.|Bruce Springsteen|0dOg1ySSI7NkpAe89Zo0b9
+Beat It|Michael Jackson|1OOtq8tRnDM8kG2gqUPjAj
+Eyes Without A Face - Remastered 1999|Billy Idol|3HCah9Waf9Jby9gLIWN4MI
+Africa|TOTO|2374M0fQpWi3dLnB54qaLX
+Material Girl - 2024 Remaster|Madonna|4tcauy2xyIv1q0ckvQmc4H
+The Winner Takes It All|ABBA|3oEkrIfXfSh9zGnE7eBzSV
+Holding Out for a Hero - From "Footloose" Soundtrack|Bonnie Tyler|5Hyr47BBGpvOfcykSCcaw9
+Holiday|Madonna|7arHM2KZ0KzIZXFVDRGClI
+Human Nature|Michael Jackson|4cgjA7B4fJBHyB9Ya2bu0t
+Heaven|Bryan Adams|7Ewz6bJ97vUqk5HdkvguFQ
+Back In Black|AC/DC|08mG3Y1vljYA6bvDt4Wqkj
+I Want to Know What Love Is - 1999 Remaster|Foreigner|1JLn8RhQzHz3qDqsChcmBl
+Sweet Dreams (Are Made of This) - 2005 Remaster|Eurythmics;Annie Lennox;Dave Stewart|1TfqLAPs4K3s2rJMoCokcS
+Smalltown Boy|Bronski Beat|5vmRQ3zELMLUQPo2FLQ76x
+Maneater|Daryl Hall & John Oates|7j74lucZ59vqN67Ipe2ZcY
+I Wanna Dance with Somebody (Who Loves Me)|Whitney Houston|2tUBqZG2AbRi7Q0BIrVrEj
+Another Day in Paradise - 2016 Remaster|Phil Collins|1NCuYqMc8hKMb4cpNTcJbD
+Forever Young|Alphaville|4S1VYqwfkLit9mKVY3MXoo
+(I Just) Died In Your Arms|Cutting Crew|4ByEFOBuLXpCqvO1kw8Wdm
+Everybody Wants To Rule The World|Tears For Fears|4RvWPyQ5RL0ao9LPZeSouE
+Smooth Operator - Single Version|Sade|1Hv1VTm8zeOeybub15mA2R
+There Is a Light That Never Goes Out - 2011 Remaster|The Smiths|0WQiDwKJclirSYG9v5tayI
+Summer Of '69|Bryan Adams|0GONea6G2XdnHWjNZd6zt3
+Uptown Girl|Billy Joel|5zA8vzDGqPl2AzZkEYQGKh
+In the Air Tonight - 2015 Remaster|Phil Collins|18AXbzPzBS8Y3AkgSxzJPb
+Dancing In the Dark|Bruce Springsteen|7FwBtcecmlpc1sLySPXeGE
+Fast Car|Tracy Chapman|2M9ro2krNb7nr7HSprkEgo
+Could You Be Loved|Bob Marley & The Wailers|5O4erNlJ74PIF6kGol1ZrC
+Should I Stay or Should I Go - Remastered|The Clash|39shmbIHICJ2Wxnk1fPSdz
+Let's Groove|Earth, Wind & Fire|3koCCeSaVUyrRo3N2gHrd8
+I'm On Fire|Bruce Springsteen|3PzsbWSQdLCKDLxn7YZfkM
+Down Under|Men At Work|3ZZq9396zv8pcn5GYVhxUi
+9 to 5|Dolly Parton|4w3tQBXhn5345eUXDGBWZG
+You Make My Dreams (Come True)|Daryl Hall & John Oates|4o6BgsqLIBViaGVbx5rbRk
+Cheri Cheri Lady|Modern Talking|2aEuA8PSqLa17Y4hKPj5rr
+P.Y.T. (Pretty Young Thing)|Michael Jackson|1CgmY8fVN7kstVDZmsdM5k
+Master Of Puppets|Metallica|2MuWTIM3b0YEAskbeeFE1i
+Bette Davis Eyes|Kim Carnes|0odIT9B9BvOCnXfS0e4lB5
+Right Here Waiting|Richard Marx|4LFwNJWoj74Yd71fIr1W8x
+Against All Odds (Take a Look at Me Now) - 2016 Remaster|Phil Collins|63CHa6rmamv9OsehkRD8oz
+Self Control|Laura Branigan|6JNJERZGJwDVgkmbohBw7u
+Edge of Seventeen - 2016 Remaster|Stevie Nicks|7L3b6iaVhDVjfo52Hbvh9Z
+Little Lies - 2017 Remaster|Fleetwood Mac|4CoSCPlKNrWli7E5kFtbcl
+Walking On Sunshine|Katrina & The Waves|05wIrZSwuaVWhcv5FfqeH0
+Billie Jean|Michael Jackson|5ChkMS8OtdzJeqyybCc9R5
+The Final Countdown|Europe|3MrRksHupTVEQ7YbA0FsZK
+I Just Called To Say I Love You|Stevie Wonder|6RNDeRnWsRMjPdNVgupZCs
+Gypsy|Fleetwood Mac|19Ym5Sg0YyOCa6ao21bdoG
+The Best|Tina Turner|6pPWRBubXOBAHnjl5ZIujB
+We Didn't Start the Fire|Billy Joel|3Cx4yrFaX8CeHwBMReOWXI
+How Soon Is Now? - 2011 Remaster|The Smiths|1YrnDTqvcnUKxAIeXyaEmU
+Alone|Heart|54b8qPFqYqIndfdxiLApea
+Run To You|Bryan Adams|2RWFncSWZEhSRRifqiDNVV
+Start Me Up - Remastered 2009|The Rolling Stones|7HKez549fwJQDzx3zLjHKC
+Enjoy the Silence|Depeche Mode|6WK9dVrRABMkUXFLNlgWFh
+Jump - 2015 Remaster|Van Halen|7N3PAbqfTjSEU1edb2tY8j
+Baby Can I Hold You|Tracy Chapman|2DjWsDGgL1xNbhnr7f6t5F
+Caribbean Queen (No More Love On the Run)|Billy Ocean|4JEylZNW8SbO4zUyfVrpb7
+Rock the Casbah - Remastered|The Clash|56KqaFSGTb7ifpt16t5Y1N
+Just Can't Get Enough|Depeche Mode|0qi4b1l0eT3jpzeNHeFXDT
+Don't Stop Believin'|Journey|77NNZQSqzLNqh2A9JhLRkg
+Eye of the Tiger|Survivor|2KH16WveTQWT6KOG9Rg6e2
+Your Love|The Outfield|5dRQUolXAVX3BbCiIxmSsf
+Super Trouper|ABBA|0J2p4KYdr6Mg4ET6JPlbe1
+La Isla Bonita|Madonna|6r8k1vznHrzlEKYxL4dZEe
+You Give Love A Bad Name|Bon Jovi|0rmGAIH9LNJewFw7nKzZnc
+Hysteria|Def Leppard|2PFIZFcGry0po3ZfRZkzKc
+With Or Without You|U2|6ADSaE87h8Y3lccZlBJdXH
+Every Little Thing She Does Is Magic|The Police|44aTAUBF0g6sMkMNE8I5kd
+Flashdance...What a Feeling - Radio Edit|Irene Cara|3cbV252akVZInSvJk7jAYX
+Englishman In New York|Sting|4KFM3A5QF2IMcc6nHsu3Wp
+Sacrifice|Elton John|0e3yhVeNaTfKIWQRw9U9sY
+You Can Call Me Al|Paul Simon|0qxYx4F3vm1AOnfux6dDxP
+You're the Inspiration - 2006 Remaster|Chicago|36lkJSDyMEZoWTqtRj8Q8q
+Kiss|Prince|62LJFaYihsdVrrkgUOJC05
+Brother Louie|Modern Talking|5zWZ9iNevP0397xB3jWV2z
+Runaway|Bon Jovi|0X1sqQ652p1sceKM2nJlIJ
+Glory of Love|Peter Cetera|1eyq8cjUQ2daFthW2PC2GM
+Hungry Like the Wolf - 2009 Remaster|Duran Duran|39lSeqnyjZJejRuaREfyLL
+Owner of a Lonely Heart|Yes|0GTK6TesV108Jj5D3MHsYb
+Part-Time Lover|Stevie Wonder|0Dm43YLUlGdePpSbI1ct8h
+I Won't Back Down|Tom Petty|7gSQv1OHpkIoAdUiRLdmI6
+Rosanna|TOTO|37BTh5g05cxBIRYMbw8g2T
+You Can't Hurry Love - 2016 Remaster|Phil Collins|4YwbSZaYeYja8Umyt222Qf
+Save a Prayer - 2009 Remaster|Duran Duran|1ff8lsrJ2kuZuofMw81EQo
+Take My Breath Away - Love Theme from "Top Gun"|Berlin|15MJ5NThPjj6xhPcts8MiY
+Black Velvet|Alannah Myles|1KU5EHSz04JhGg3rReGJ0N
+Arthur's Theme (Best That You Can Do)|Christopher Cross|5fnOrhQ4KgT5irGCjIccGH
+Don't Dream It's Over|Crowded House|56GbZVwxMdf1DENCluYS8A
+Pump Up The Jam|Technotronic|21qnJAMtzC6S5SESuqQLEK
+Danger Zone - From "Top Gun" Original Soundtrack|Kenny Loggins|34x6hEJgGAOQvmlMql5Ige
+Can't Fight This Feeling|REO Speedwagon|5WwqdeavrQrbeAMDxGawse
+Don't You Want Me|The Human League|3L7RtEcu1Hw3OXrpnthngx
+It's My Life - 1997 Remaster|Talk Talk|4jhsuQCUCJKA5f0bXb6XdJ`},
+};
+const SP_JUNK=/^grand theft auto vi$/i;
+function cleanSpTitle(x){
+  return String(x||'').replace(/\s+-\s+.*\b(remaster(ed)?|version|mono|edit|soundtrack|single|anniversary|original|from)\b.*$/i,'')
+    .replace(/\s*[\(\[][^\)\]]*\b(remaster(ed)?|from gtavi|original|version)\b[^\)\]]*[\)\]]/gi,'').trim();
+}
+function plHits(c){
+  const seen=new Set();
+  if(c.anime)return ANIME_PL.list.split('\n').map((l,i)=>{const [tt,an,id]=l.split('|');const animes=an.split(';');
+    return {title:tt,stitle:tt.split(' / ')[0].replace(/\s*[\(\[][^\)\]]*[\)\]]/g,'').trim(),artist:animes[0],artists:animes,perf:ANIME_PL.perf,srcArtist:ANIME_PL.perf,sp:id,plpos:i+1}});
+  return String((PL[c.id]||{}).list||'').split('\n').map((l,i)=>{
+    const [tt,a,id]=l.split('|');const artists=String(a||'').split(';').filter(x=>x&&!SP_JUNK.test(x.trim()));const title=cleanSpTitle(tt);
+    return {title,stitle:title.replace(/\s*[\(\[][^\)\]]*[\)\]]/g,'').replace(/\s+-\s+.*$/,'').trim(),artist:artists.join(', '),artists,sp:id,plpos:i+1};
+  }).filter(h=>{const k=norm(h.title)+'|'+norm(h.artist);if(!h.title||!h.artists.length||seen.has(k))return false;seen.add(k);return true});
+}
+const spUrl=s=>s.sp?`https://open.spotify.com/track/${encodeURIComponent(s.sp)}`:`https://open.spotify.com/search/${encodeURIComponent(s.artist+' '+s.title)}`;
+const BAD_VER=/\b(live|karaoke|instrumental|remix|cover|tribute|re-?recorded|acoustic|demo|in the style of|made famous|originally performed|balladen|ballad version|extended|2k\d\d|piano|lo-?fi|sped up|slowed)\b/i;
+async function findHit(h){
+  const st=h.stitle||h.title,first=h.srcArtist||(h.artists&&h.artists[0])||h.artist;
+  const d=await jsonp(`https://itunes.apple.com/search?term=${encodeURIComponent(first+' '+st)}&media=music&entity=song&limit=15&country=${S.country}`);
+  const res=(d.results||[]).filter(r=>r.kind==='song'&&r.previewUrl&&titleOk(r.trackName||'',st)&&artistOk(r.artistName||'',h.srcArtist||h.artist,'',h.srcArtist?[h.srcArtist]:h.artists));
+  const clean=res.filter(r=>!BAD_VER.test((r.trackName||'')+' '+(r.collectionName||''))||BAD_VER.test(h.title));
+  const r=(clean.length?clean:res)[0];
+  if(!r)return null;
+  return {rank:0,id:r.trackId,title:h.title,artist:h.artist,artists:h.artists,year:h.year||(r.releaseDate||'').slice(0,4),sp:h.sp,plpos:h.plpos,perf:h.perf,preview:r.previewUrl,art:big(r.artworkUrl100),thumb:r.artworkUrl100,link:r.trackViewUrl,album:r.collectionName};
+}
+/* iTunes erlaubt nur ca. 20 Suchen pro Minute: zum Start 2 Songs suchen, danach immer nur den nächsten (siehe moreSongs) */
+async function loadDecade(c){
+  const queue=shuffle(c.type==='spotify'?plHits(c).slice(0,S.pool):hitsOf(c.id)),first=[];let errs=0;
+  while(first.length<2&&queue.length&&errs<2){
+    const h=queue.shift();
+    try{const s=await findHit(h);if(s)first.push(s)}catch(e){errs++}
+  }
+  if(!first.length)throw new Error(errs?t('errLimit'):t('errFew'));
+  return {first,queue};
+}
+function moreSongs(){
+  const g=G;
+  if(!g||!g.pending)return null;
+  if(g.busy)return g.busy;
+  if(g.qs.length>=g.total||g.qs.length>g.i+1)return null;
+  g.busy=(async()=>{
+    let errs=0;
+    while(g.pending.length&&g.qs.length<g.total&&g.qs.length<=g.i+1&&errs<3){
+      const h=g.pending.shift();
+      try{const s=await findHit(h);if(s&&!g.qs.some(q=>norm(q.t.title)===norm(s.title))){g.qs.push({t:s});if(s.art){const im=new Image();im.src=s.art}}}
+      catch(e){errs++}
+    }
+    if((!g.pending.length||errs>=3)&&g.qs.length<g.total)g.total=g.qs.length;
+  })().finally(()=>{g.busy=null;if(G===g){updateBar();if(g.answered)renderReveal()}});
+  return g.busy;
+}
+
+/* ---------- Sprachen ---------- */
+const I18N={
+de:{title:'Ohrwurm – Song-Quiz',intro:'Hör rein, tipp Interpret und Titel. Tippfehler sind okay.',rA:'Interpret 1',rT:'Titel 1',rB:'Beides 3',
+  category:'Kategorie',customLbl:'Interpreten oder Suchbegriffe, mit Komma getrennt',customPh:'z. B. Falco, Queen, Bilderbuch',
+  rules:'Regeln',poolLbl:'Songs aus den',roundsLbl:'Runden',timeLbl:'Zeit pro Song',countryLbl:'Charts aus',start:'Quiz starten',
+  loadTitle:'Charts werden geholt …',loadWait:'Einen Moment.',loadSearch:'Songs werden gesucht.',
+  home:'Home',toStart:'Zur Startseite',round:'Runde',points:'Punkte',volume:'Lautstärke',play:'Abspielen',
+  artistLbl:'Interpret',titleLbl:'Songtitel',stepA:'1. Eingabe: Interpret, Titel oder beides',stepT:'2. Eingabe: das andere (oder leer lassen)',toTitle:'Weiter',entry1:'1. Eingabe',firstPh:'z. B. Dua Lipa oder Houdini',secondPh:'Interpret oder Titel',edit:'ändern',onePt:'1 Punkt',artistPh:'z. B. Dua Lipa',titlePh:'z. B. Houdini',answerLbl:'Interpret und Songtitel',answerHint:'Interpret 1 · Titel 1 · beides 3',answerPh:'z. B. Dua Lipa Houdini',
+  submit:'Antworten',skip:'Keine Ahnung',next:'Weiter',toResult:'Ergebnis',finalScore:'Endstand',again:'Nochmal mit neuen Songs',
+  foot1:'Kategorien: aktuelle iTunes-Top-100-Songcharts des gewählten Landes. Musik: 30-Sekunden-Vorschauen über die',foot2:'Braucht eine Internetverbindung.',
+  dark:'Dunkel',light:'Hell',darkAria:'Dunkelmodus einschalten',lightAria:'Hellen Modus einschalten',
+  hintOwn:'Songs werden über die iTunes-Suche gefunden. Du rätst nur den Songtitel.',
+  rT3:'Titel richtig 3',diagBtn:'Verbindung prüfen',diagTitle:'Verbindung zu iTunes',dRss:'Charts-Feed (Genre-Charts)',dSearch:'Suche (Jahrzehnte, Spotify-Playlists, Eigene Suche)',dLookup:'Lookup (Details zu Chart-Songs)',dAudio:'Hörprobe abspielen',
+  dRun:'prüfe …',dOk:'funktioniert',dSkip:'übersprungen (Suche nötig)',dEmpty:'antwortet, aber ohne Ergebnisse',dBlocked:'Verbindung blockiert oder abgelehnt',dTimeout:'keine Antwort (Zeitüberschreitung)',dAudioErr:'Audio kann nicht geladen werden',
+  sAll:'Alles funktioniert. Wenn das Quiz trotzdem hakt: Seite neu laden.',
+  sNone:'Keiner der iTunes-Dienste ist erreichbar. Wahrscheinlich blockiert dein Browser die Verbindung: Werbe-/Tracking-Blocker (z. B. in Opera GX) für diese Seite ausschalten, Datei direkt im Browser öffnen statt in einer Vorschau, Internetverbindung prüfen.',
+  sSearch:'Nur die Suche fällt aus. Genre-Charts funktionieren weiter. Die Suche ist meist nach vielen Anfragen kurz gesperrt (ein paar Minuten warten) oder bei Apple gestört.',
+  sRss:'Nur der Charts-Feed fällt aus – das liegt bei Apple. Jahrzehnte, Spotify-Playlists und Eigene Suche gehen weiter.',
+  sAudio:'Die Dienste antworten, aber Hörproben lassen sich nicht laden. Ein Blocker oder der Browser verhindert Audio von Apple-Servern.',
+  sMixed:'Einzelne Dienste fallen aus – siehe Liste oben.',dEnvTxt:'Geöffnet über: {p} · Browser: {b} · online laut Browser: {o}',sp_anime:'Anime Hits (deutsch)',rA_an:'Anime 1',animeLbl:'Anime',stepA_an:'1. Eingabe: Anime, Titel oder beides',firstPh_an:'z. B. Digimon oder Leb deinen Traum',secondPh_an:'Anime oder Titel',
+  hintAnime:'Deutsche Anime-Titelsongs aus der Spotify-Playlist „ANIME HITS – die deutschen Anime Titelsongs“ von Filtr Germany, Stand {date}. Hier rätst du die Serie und den Songtitel.',spLists:'Offizielle Spotify-Playlists',sp_at:'Top 50 Österreich',sp_de:'Top 50 Deutschland',
+  hintSp:'Songs aus der offiziellen Spotify-Playlist „{cat}“, Stand {date}. Die Hörproben kommen von iTunes.',loadSp:'Songs aus „{cat}“ werden gesucht.',wherePl:'Nr. {n} in der Spotify-Playlist „{pl}“',storeLbl:'iTunes-Store',errLimit:'Die iTunes-Suche antwortet gerade nicht. Meist bremst iTunes nach vielen Anfragen kurz – warte ein, zwei Minuten. Hilft das nicht: Datei direkt im Browser öffnen und Werbeblocker für die Seite ausschalten.',decades:'Jahrzehnte',genres:'Charts nach Genre',d60:'60er',d70:'70er',d80:'80er',d90:'90er',d00:'2000er',d10:'2010er',d20:'2020er',
+  hintDecade:'Zufällige große Hits der {cat}. Das Jahr siehst du bei der Auflösung.',loadDecade:'Hits der {cat} werden gesucht.',leaderboard:'Leaderboard',back:'Zurück',yourName:'Dein Name fürs Leaderboard',namePh:'z. B. Lisa',saveLb:'Eintragen',anon:'Anonym',
+  savedRank:'Eingetragen – Platz {n} gesamt, Platz {c} in {cat}.',all:'Alle',lbEmpty:'Noch keine Einträge. Spiel eine Runde und trag dich am Ende ein.',
+  clear:'Leaderboard löschen',clearSure:'Wirklich alles löschen? Nochmal tippen',lbNote:'Gespeichert in diesem Browser auf diesem Gerät.',roundsN:'{n} Runden',hist:'Bisherige Songs',answerLblT:'Songtitel',answerHintT:'richtig = 3 Punkte',answerPhT:'z. B. Houdini',vT:'Richtig! +3',sumRight:'{n}× richtig',hintChart:'Zufällige Songs aus den aktuellen iTunes-Top-100 „{cat}“ für {country}.',
+  record:'Dein Rekord hier: {n} Punkte',
+  errEmpty:'Gib mindestens einen Interpreten oder Suchbegriff ein.',errTimeout:'Zeitüberschreitung',errNet:'Netzwerkfehler',
+  errChart:'Die iTunes-Charts konnten nicht geladen werden. Prüf die Internetverbindung, öffne die Datei direkt im Browser (nicht in einer Vorschau, z. B. in der Claude-App) und schalte einen Werbe- oder Tracking-Blocker für die Seite aus. Dann nochmal versuchen.',
+  errStore:'Der iTunes-Store ist gerade nicht erreichbar. Prüf deine Internetverbindung.',
+  errFew:'In dieser Kategorie wurden zu wenige Songs mit Hörprobe gefunden. Probier ein anderes Land oder eine andere Kategorie.',
+  errGeneric:'Da ist etwas schiefgelaufen.',
+  sec:'Sek.',secAria:'Noch {n} Sekunden',vNA:'Vorschau nicht verfügbar, zählt nicht.',v3:'Volltreffer! +3',v1:'Halb richtig, +1',vTime:'Zeit ist um!',v0:'Leider nicht',
+  solA:'Interpret',solT:'Titel',coverAlt:'Albumcover: {x}',where:'Platz {n} der iTunes-Charts {cat} · {country}',
+  sumFull:'{n}× beides richtig',sumHalf:'{n}× halb richtig',newRec:'Neuer Rekord!',skipped:'übersprungen',yourAns:'deine Antwort: {x}',noAns:'keine Antwort',rank:'Platz {n}',
+  at:'Österreich',de:'Deutschland',ch:'Schweiz',us:'USA',gb:'Großbritannien',electronic:'Elektronisch',own:'Eigene Suche'},
+en:{title:'Ohrwurm – Song Quiz',intro:'Listen, then type the artist and title. Typos are fine.',rA:'Artist 1',rT:'Title 1',rB:'Both 3',
+  category:'Category',customLbl:'Artists or search terms, separated by commas',customPh:'e.g. Falco, Queen, Bilderbuch',
+  rules:'Rules',poolLbl:'Songs from the',roundsLbl:'Rounds',timeLbl:'Time per song',countryLbl:'Charts from',start:'Start quiz',
+  loadTitle:'Fetching the charts …',loadWait:'One moment.',loadSearch:'Searching for songs.',
+  home:'Home',toStart:'Back to start',round:'Round',points:'Points',volume:'Volume',play:'Play',
+  artistLbl:'Artist',titleLbl:'Song title',stepA:'1st entry: artist, title or both',stepT:'2nd entry: the other one (or leave empty)',toTitle:'Next',entry1:'1st entry',firstPh:'e.g. Dua Lipa or Houdini',secondPh:'Artist or title',edit:'edit',onePt:'1 point',artistPh:'e.g. Dua Lipa',titlePh:'e.g. Houdini',answerLbl:'Artist and song title',answerHint:'Artist 1 · title 1 · both 3',answerPh:'e.g. Dua Lipa Houdini',
+  submit:'Submit',skip:'No idea',next:'Next',toResult:'Results',finalScore:'Final score',again:'Play again with new songs',
+  foot1:'Categories: current iTunes top 100 song charts for the chosen country. Music: 30-second previews via the',foot2:'Needs an internet connection.',
+  dark:'Dark',light:'Light',darkAria:'Switch to dark mode',lightAria:'Switch to light mode',
+  hintOwn:'Songs are found via iTunes search. You only guess the song title.',
+  rT3:'Correct title 3',diagBtn:'Check connection',diagTitle:'Connection to iTunes',dRss:'Charts feed (genre charts)',dSearch:'Search (decades, Spotify playlists, custom search)',dLookup:'Lookup (details for chart songs)',dAudio:'Play a preview',
+  dRun:'checking …',dOk:'works',dSkip:'skipped (needs search)',dEmpty:'answers, but with no results',dBlocked:'connection blocked or refused',dTimeout:'no answer (timed out)',dAudioErr:'audio can’t be loaded',
+  sAll:'Everything works. If the quiz still fails: reload the page.',
+  sNone:'None of the iTunes services can be reached. Your browser is probably blocking them: turn off ad/tracking blockers (e.g. in Opera GX) for this page, open the file directly in a browser instead of a preview, check your internet.',
+  sSearch:'Only the search is down. Genre charts still work. Search is usually blocked briefly after many requests (wait a few minutes) or disrupted at Apple.',
+  sRss:'Only the charts feed is down – that’s on Apple’s side. Decades, Spotify playlists and custom search still work.',
+  sAudio:'The services answer, but previews can’t be loaded. A blocker or the browser prevents audio from Apple’s servers.',
+  sMixed:'Some services are down – see the list above.',dEnvTxt:'Opened via: {p} · Browser: {b} · online according to browser: {o}',sp_anime:'Anime Hits (German)',rA_an:'Anime 1',animeLbl:'Anime',stepA_an:'1st entry: anime, title or both',firstPh_an:'e.g. Digimon or Leb deinen Traum',secondPh_an:'Anime or title',
+  hintAnime:'German anime theme songs from the Spotify playlist “ANIME HITS – die deutschen Anime Titelsongs” by Filtr Germany, as of {date}. Here you guess the series and the song title.',spLists:'Official Spotify playlists',sp_at:'Top 50 Austria',sp_de:'Top 50 Germany',
+  hintSp:'Songs from the official Spotify playlist “{cat}”, as of {date}. Previews come from iTunes.',loadSp:'Searching for songs from “{cat}”.',wherePl:'No. {n} in the Spotify playlist “{pl}”',storeLbl:'iTunes Store',errLimit:'The iTunes search isn’t answering right now. Usually iTunes throttles briefly after many requests – wait a minute or two. Otherwise open the file directly in a browser and turn off ad blockers for the page.',decades:'Decades',genres:'Charts by genre',d60:'60s',d70:'70s',d80:'80s',d90:'90s',d00:'2000s',d10:'2010s',d20:'2020s',
+  hintDecade:'Random big hits from the {cat}. You’ll see the year in the answer.',loadDecade:'Searching for hits from the {cat}.',leaderboard:'Leaderboard',back:'Back',yourName:'Your name for the leaderboard',namePh:'e.g. Lisa',saveLb:'Save',anon:'Anonymous',
+  savedRank:'Saved – no. {n} overall, no. {c} in {cat}.',all:'All',lbEmpty:'No entries yet. Play a game and add your name at the end.',
+  clear:'Clear leaderboard',clearSure:'Really delete everything? Tap again',lbNote:'Stored in this browser on this device.',roundsN:'{n} rounds',hist:'Previous songs',answerLblT:'Song title',answerHintT:'correct = 3 points',answerPhT:'e.g. Houdini',vT:'Correct! +3',sumRight:'{n}× right',hintChart:'Random songs from the current iTunes top 100 “{cat}” for {country}.',
+  record:'Your record here: {n} points',
+  errEmpty:'Enter at least one artist or search term.',errTimeout:'Timed out',errNet:'Network error',
+  errChart:'The iTunes charts could not be loaded. Check your connection, open the file directly in a browser (not in a preview, e.g. inside the Claude app) and turn off ad or tracking blockers for the page. Then try again.',
+  errStore:'The iTunes Store can’t be reached right now. Check your internet connection.',
+  errFew:'Too few songs with a preview were found in this category. Try another country or category.',
+  errGeneric:'Something went wrong.',
+  sec:'sec',secAria:'{n} seconds left',vNA:'Preview unavailable, doesn’t count.',v3:'Spot on! +3',v1:'Half right, +1',vTime:'Time’s up!',v0:'Not quite',
+  solA:'Artist',solT:'Title',coverAlt:'Album cover: {x}',where:'No. {n} in the iTunes {cat} charts · {country}',
+  sumFull:'{n}× both right',sumHalf:'{n}× half right',newRec:'New record!',skipped:'skipped',yourAns:'your answer: {x}',noAns:'no answer',rank:'No. {n}',
+  at:'Austria',de:'Germany',ch:'Switzerland',us:'USA',gb:'United Kingdom',electronic:'Electronic',own:'Custom search'}
+};
+let LANG=document.documentElement.lang==='de'?'de':'en';
+const t=(k,v)=>{let s=(I18N[LANG][k]??I18N.de[k]??k);if(v)for(const x in v)s=s.split('{'+x+'}').join(v[x]);return s};
+const catName=c=>c.i18n?t(c.i18n):c.name;
+const countryName=cc=>t(cc);
+const POOLS=[25,50,100],ROUNDS=[5,10,15],TIMES=[20,30];
+const COUNTRY={at:1,de:1,ch:1,us:1,gb:1};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+let S=Object.assign({cat:'charts',custom:'',pool:50,rounds:10,time:30,country:'at',vol:0.8},store.get('ohrwurm2',{}));
+if(!CATS.some(c=>c.id===S.cat))S.cat='charts';
+if(!COUNTRY[S.country])S.country='at';
+if(!TIMES.includes(S.time))S.time=30;
+const save=()=>store.set('ohrwurm2',S);
+const cat=()=>CATS.find(c=>c.id===S.cat);
+
+/* ---------- Setup ---------- */
+function renderSetup(){
+  const chip=c=>`<button class="chip" data-c="${c.id}" aria-pressed="${S.cat===c.id}"><i style="--c:${c.col}"></i>${esc(catName(c))}</button>`;
+  $('cats').innerHTML=CATS.filter(c=>c.type==='chart'||c.type==='own').map(chip).join('');
+  $('decs').innerHTML=CATS.filter(c=>c.type==='decade').map(chip).join('');
+  $('sps').innerHTML=CATS.filter(c=>c.type==='spotify').map(chip).join('');
+  const own=S.cat==='own',dec=cat().type==='decade',sp=cat().type==='spotify';
+  $('rulesMix').classList.toggle('hidden',own);
+  {const rA=$('rulesMix').firstElementChild;rA.dataset.i18n=cat().anime?'rA_an':'rA';rA.textContent=t(rA.dataset.i18n)}$('rulesTitle').classList.toggle('hidden',!own);
+  $('customBox').classList.toggle('hidden',!own);
+  $('poolField').classList.toggle('hidden',own||dec);
+  $('countryLbl').dataset.i18n=cat().type==='chart'?'countryLbl':'storeLbl';$('countryLbl').textContent=t($('countryLbl').dataset.i18n);
+  $('custom').value=S.custom;
+  $('catHint').textContent=own?t('hintOwn'):cat().anime?t('hintAnime',{date:new Intl.DateTimeFormat(LANG==='de'?'de-AT':'en-GB',{day:'numeric',month:'long',year:'numeric'}).format(new Date(PL_DATE))}):sp?t('hintSp',{cat:catName(cat()),date:new Intl.DateTimeFormat(LANG==='de'?'de-AT':'en-GB',{day:'numeric',month:'long',year:'numeric'}).format(new Date(PL_DATE))}):dec?t('hintDecade',{cat:catName(cat())}):t('hintChart',{cat:catName(cat()),country:countryName(S.country)});
+  $('pool').innerHTML=POOLS.map(v=>`<button data-v="${v}" aria-pressed="${S.pool===v}">Top ${v}</button>`).join('');
+  $('rounds').innerHTML=ROUNDS.map(v=>`<button data-v="${v}" aria-pressed="${S.rounds===v}">${v}</button>`).join('');
+  $('time').innerHTML=TIMES.map(v=>`<button data-v="${v}" aria-pressed="${S.time===v}">${v} s</button>`).join('');
+  $('country').value=S.country;
+  const hs=store.get('ohrwurm2-hs',{})[hsKey()];
+  $('hsLine').textContent=hs?t('record',{n:hs}):'';
+}
+const hsKey=()=>[S.cat,cat().type==='chart'||cat().type==='spotify'?S.pool:'',S.rounds,S.country].join('-');
+for(const id of ['cats','decs','sps'])$(id).addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;S.cat=b.dataset.c;save();renderSetup();if(S.cat==='own')$('custom').focus()});
+for(const [id,key] of [['pool','pool'],['rounds','rounds'],['time','time']])
+  $(id).addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b){S[key]=+b.dataset.v;save();renderSetup()}});
+$('custom').addEventListener('input',e=>{S.custom=e.target.value;save()});
+$('custom').addEventListener('keydown',e=>{if(e.key==='Enter')start()});
+$('country').addEventListener('change',e=>{S.country=e.target.value;save();renderSetup()});
+
+function loadText(){const c=cat();return c.type==='own'?t('loadSearch'):c.type==='decade'?t('loadDecade',{cat:catName(c)}):c.type==='spotify'?t('loadSp',{cat:catName(c)}):`iTunes Top 100 ${catName(c)} · ${countryName(S.country)}`}
+function show(id){for(const s of ['setup','loading','game','result','board'])$(s).classList.toggle('hidden',s!==id);window.scrollTo(0,0)}
+
+/* ---------- iTunes ---------- */
+async function jsonp(url){
+  try{return await jsonpOnce(url)}
+  catch(e){await new Promise(r=>setTimeout(r,1200));return jsonpOnce(url)}
+}
+function jsonpOnce(url){
+  return new Promise((res,rej)=>{
+    const cb='itcb'+Math.random().toString(36).slice(2).replace(/[^a-z0-9]/g,'');
+    const sc=document.createElement('script');
+    const tm=setTimeout(()=>{done();rej(new Error(t('errTimeout')))},9000);
+    function done(){clearTimeout(tm);try{delete window[cb]}catch(e){window[cb]=undefined}sc.remove()}
+    window[cb]=d=>{done();res(d)};
+    sc.onerror=()=>{done();rej(new Error(t('errNet')))};
+    sc.src=url+(url.includes('?')?'&':'?')+'callback='+cb;
+    document.head.appendChild(sc);
+  });
+}
+const big=u=>(u||'').replace(/\/\d+x\d+bb\./,'/600x600bb.');
+const L=o=>o&&o.label||'';
+async function loadChart(c){
+  const url=`https://itunes.apple.com/${S.country}/rss/topsongs/limit=100${c.genre?'/genre='+c.genre:''}/json`;
+  let d;
+  // JSONP funktioniert überall (auch bei lokal geöffneter Datei); fetch nur als Rückfallebene
+  try{d=await jsonp(url)}
+  catch(e){try{const r=await fetch(url);if(!r.ok)throw 0;d=await r.json()}
+    catch(e2){throw new Error(t('errChart'))}}
+  let ent=d&&d.feed&&d.feed.entry;if(!ent)return [];if(!Array.isArray(ent))ent=[ent];
+  const songs=ent.map((x,i)=>{
+    const links=Array.isArray(x.link)?x.link:[x.link];
+    const pv=links.find(l=>l&&l.attributes&&l.attributes['im:assetType']==='preview');
+    const imgs=x['im:image']||[];
+    return {rank:i+1,id:x.id&&x.id.attributes&&x.id.attributes['im:id'],title:L(x['im:name']),artist:L(x['im:artist']),
+      preview:pv?pv.attributes.href:'',art:big(L(imgs[imgs.length-1])),thumb:L(imgs[imgs.length-1]),link:L(x.id),year:L(x['im:releaseDate']).slice(0,4),album:L(x['im:collection']&&x['im:collection']['im:name'])};
+  });
+  // Mit der Lookup-API anreichern (Vorschau, großes Cover); falls das scheitert, reichen die Feed-Daten
+  const ids=songs.map(s=>s.id).filter(Boolean);
+  if(ids.length){try{
+    const lk=await jsonp(`https://itunes.apple.com/lookup?id=${ids.join(',')}&country=${S.country}&entity=song`);
+    const by=new Map((lk.results||[]).filter(r=>r.trackId).map(r=>[String(r.trackId),r]));
+    for(const s of songs){const r=by.get(String(s.id));if(!r)continue;
+      s.preview=r.previewUrl||s.preview;s.art=big(r.artworkUrl100)||s.art;s.thumb=r.artworkUrl100||s.thumb;
+      s.link=r.trackViewUrl||s.link;s.album=r.collectionName||s.album;s.year=(r.releaseDate||'').slice(0,4)||s.year}
+  }catch(e){}}
+  return songs;
+}
+async function loadSearch(){
+  const terms=S.custom.split(',').map(s=>s.trim()).filter(Boolean).slice(0,15);
+  if(!terms.length)throw new Error(t('errEmpty'));
+  const take=terms.length===1?60:25;
+  const res=await Promise.allSettled(terms.map(t=>jsonp(`https://itunes.apple.com/search?term=${encodeURIComponent(t)}&media=music&entity=song&limit=100&country=${S.country}`)));
+  const ok=res.filter(r=>r.status==='fulfilled');
+  if(!ok.length)throw new Error(t('errStore'));
+  return ok.flatMap(r=>(r.value.results||[]).filter(x=>x.kind==='song').slice(0,take).map(x=>({rank:0,id:x.trackId,title:x.trackName,artist:x.artistName,
+    preview:x.previewUrl,art:big(x.artworkUrl100),thumb:x.artworkUrl100,link:x.trackViewUrl,year:(x.releaseDate||'').slice(0,4),album:x.collectionName})));
+}
+
+/* ---------- Antwort-Vergleich (tolerant) ---------- */
+function norm(s,keepFeat){
+  let x=String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ß/g,'ss')
+    .replace(/[\(\[][^\)\]]*[\)\]]/g,' ');
+  if(!keepFeat)x=x.replace(/\b(feat|ft|featuring)\b\.?.*$/,' ');
+  return x.replace(/&/g,' and ').replace(/\+/g,' and ').replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim().replace(/^the /,'');
+}
+const squash=s=>s.replace(/ /g,'');
+function lev(a,b){
+  if(a===b)return 0;const m=a.length,n=b.length;if(!m)return n;if(!n)return m;
+  // Damerau-Levenshtein (vertauschte Nachbarbuchstaben = 1 Fehler)
+  let pp=null,p=Array.from({length:n+1},(_,j)=>j);
+  for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++){
+    c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));
+    if(pp&&i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])c[j]=Math.min(c[j],pp[j-2]+1)}
+    pp=p;p=c}
+  return p[n];
+}
+function close(guess,target){
+  const g=squash(norm(guess)),t=squash(norm(target));
+  if(!g||!t)return false;
+  if(g===t)return true;
+  const allow=t.length<=4?0:t.length<=8?1:t.length<=14?2:3;
+  return lev(g,t)<=allow;
+}
+/* Sucht den Zielbegriff irgendwo in der Eingabe: jedes Wortfenster passender Länge wird tolerant verglichen */
+function contains(guess,target){
+  const T=norm(target);if(!T)return false;
+  const gt=norm(guess,true).split(' ').filter(Boolean);if(!gt.length)return false;
+  const n=T.split(' ').length;
+  for(let len=Math.max(1,n-1);len<=n+1;len++)
+    for(let i=0;i+len<=gt.length;i++)if(close(gt.slice(i,i+len).join(' '),target))return true;
+  return false;
+}
+const splitArtists=s=>String(s||'').split(/\s*(?:,|&|\/|;|\bx\b|\band\b|\bund\b|\bfeat\.?|\bft\.?|\bfeaturing\b|\bwith\b|\bvs\.?)\s*/i).map(x=>x.trim()).filter(Boolean);
+/* Gastinterpreten aus dem Titel holen: "Song (feat. X)", "Song [with X & Y]", "Song - feat. X", "Song ft. X" */
+function featFromTitle(title){
+  const out=[],re=/[\(\[]\s*(?:feat\.?|ft\.?|featuring|with)\s+([^\)\]]+)[\)\]]/gi;let m;
+  while((m=re.exec(title||'')))out.push(m[1]);
+  const tail=String(title||'').replace(/[\(\[][^\)\]]*[\)\]]/g,' ').match(/(?:\s-\s*|\s)(?:feat\.?|ft\.?|featuring)\s+(.+)$/i);
+  if(tail)out.push(tail[1]);
+  return out.flatMap(splitArtists);
+}
+function artistsOf(song){
+  const known=(list,f)=>list.some(a=>{const x=norm(a),y=norm(f);return x===y||(y.length>2&&x.includes(y))});
+  if(song.artists&&song.artists.length){const extra=featFromTitle(song.title).filter(f=>!known(song.artists,f));return {all:[song.artist,...song.artists,...extra],extra}}
+  const own=splitArtists(song.artist).map(norm);
+  const extra=featFromTitle(song.title).filter(f=>!own.includes(norm(f))&&!known([song.artist],f));
+  return {all:[song.artist,...splitArtists(song.artist),...extra],extra};
+}
+function artistOk(guess,artist,title,artists){
+  return artistsOf({artist,title,artists}).all.some(p=>contains(guess,p));
+}
+function artistLabel(song){
+  const ex=artistsOf(song).extra;
+  return ex.length?`${song.artist} feat. ${ex.join(', ')}`:song.artist;
+}
+function titleOk(guess,title){
+  const variants=[title,title.replace(/\s+-\s+.*$/,''),...title.split(/\s*\/\s*/)];
+  return variants.some(v=>contains(guess,v));
+}
+window.ohrwurmMatch={artistOk,titleOk,plHits:id=>plHits(CATS.find(x=>x.id===id))};
+
+/* ---------- Spiel ---------- */
+let G=null,timerRaf=0;
+async function start(){
+  $('setupErr').classList.add('hidden');
+  if(S.cat==='own'&&!S.custom.trim()){$('setupErr').textContent=t('errEmpty');$('setupErr').classList.remove('hidden');$('custom').focus();return}
+  const player=new Audio();player.muted=true;player.play().catch(()=>{}); // im Klick freischalten (Mobilgeräte)
+  show('loading');
+  $('loadMsg').textContent=loadText();
+  try{
+    const ct=cat().type;
+    let qs,pending=null,total;
+    if(ct==='decade'||ct==='spotify'){
+      const d=await loadDecade(cat());
+      qs=d.first.map(t=>({t}));pending=d.queue;total=Math.max(qs.length,Math.min(S.rounds,qs.length+d.queue.length));
+    }else{
+      let songs=ct==='own'?await loadSearch():await loadChart(cat());
+      if(ct==='chart')songs=songs.slice(0,S.pool);
+      const seen=new Set();
+      songs=songs.filter(s=>{const k=norm(s.title)+'|'+norm(s.artist);if(!s.preview||seen.has(k))return false;seen.add(k);return true});
+      if(songs.length<3)throw new Error(t('errFew'));
+      qs=shuffle(songs).slice(0,S.rounds).map(t=>({t}));total=qs.length;
+    }
+    G={anime:!!cat().anime,qs,pending,total,i:0,score:0,answered:false,t0:0,player,titleOnly:S.cat==='own',cat:S.cat,custom:S.custom,country:S.country};
+    setAnswerMode();
+    $('gCat').textContent=catName(cat());
+    show('game');round();
+  }catch(e){
+    show('setup');renderSetup();
+    $('setupErr').textContent=e.message||t('errGeneric');$('setupErr').classList.remove('hidden');
+  }
+}
+function updateBar(){
+  $('gRound').textContent=`${G.i+1}/${G.total}`;
+  const sc=$('gScore');
+  if(sc.textContent!==String(G.score)){const changed=sc.textContent!==''&&G.score>0;sc.textContent=G.score;
+    if(changed){sc.classList.remove('bump');void sc.offsetWidth;sc.classList.add('bump')}}
+}
+function setRing(f){$('ring').setAttribute('stroke-dashoffset',String(100*(1-Math.max(0,Math.min(1,f)))))}
+function setTime(sec){
+  const tm=$('timer');
+  tm.innerHTML=`<span class="sec">${sec}<small>${t('sec')}</small></span>`;
+  tm.classList.toggle('warn',sec<=5);
+  tm.setAttribute('aria-label',t('secAria',{n:sec}));
+}
+function closeSleeve(){$('deck').classList.remove('open');const sl=$('sleeve');sl.onload=sl.onerror=null}
+function setAnswerMode(){if(G)setStep(G.step||(G.titleOnly?'title':'artist'))}
+/* Ein Feld, zwei Eingaben: erst Interpret (Enter), dann Titel (Enter) */
+function setStep(step){
+  if(!G)return;
+  G.step=step;
+  const tOnly=G.titleOnly,a=step==='artist',inp=$('gIn');
+  $('stepDots').innerHTML=tOnly?'':`<i class="on"></i><i class="${a?'':'on'}"></i>`;
+  $('ansLbl').textContent=tOnly?t('titleLbl'):a?t(G.anime?'stepA_an':'stepA'):t('stepT');
+  $('ansHint').textContent=tOnly?t('answerHintT'):t('onePt');
+  inp.placeholder=tOnly?t('titlePh'):a?t(G.anime?'firstPh_an':'firstPh'):t(G.anime?'secondPh_an':'secondPh');
+  inp.setAttribute('enterkeyhint',a?'next':'send');
+  $('submitBtn').textContent=a?t('toTitle'):t('submit');
+  renderChip();
+}
+function renderChip(){
+  const cl=$('chipline');
+  if(!G||G.titleOnly||(G.step==='artist'&&!G.answered)){cl.innerHTML='';return}
+  const q=G.qs[G.i];
+  const cls=G.answered&&!q.failed&&(G.curA||!q.e2ok)?(q.e1ok?'ok':'bad'):'';
+  cl.innerHTML=`<span class="stepchip ${cls}"><small>${esc(t('entry1'))}:</small><span>${esc(G.curA||'–')}</span>${G.answered?'':`<button type="button" id="editA">${esc(t('edit'))}</button>`}</span>`;
+}
+$('chipline').addEventListener('click',e=>{
+  if(!e.target.closest('#editA')||!G||G.answered)return;
+  const tv=$('gIn').value;setStep('artist');$('gIn').value=G.curA;G.pendT=tv;$('gIn').focus();
+});
+function round(){
+  const q=G.qs[G.i];
+  G.answered=false;G.t0=0;
+  updateBar();setRing(1);
+  const lbl=$('lbl');lbl.classList.remove('cover');lbl.style.backgroundImage='';
+  closeSleeve();setTime(S.time);G.shown=S.time;renderHist();
+  $('verdict').textContent='';
+  $('reveal').classList.add('hidden');$('gbtns').classList.remove('hidden');
+  {const el=$('gIn');el.value='';el.disabled=false;el.classList.remove('ok','part','bad')}
+  G.curA='';G.pendT='';setStep(G.titleOnly?'title':'artist');
+  for(const id of ['solArtist','solTitle']){$(id).textContent='';$(id).className='sol'}
+  const a=G.player;
+  a.onplaying=a.onerror=a.onended=null;
+  a.pause();a.muted=false;a.volume=S.vol;a.src=q.t.preview;a.currentTime=0;
+  a.onplaying=()=>{$('rec').classList.add('spin');$('tt').classList.add('playing');$('playBtn').classList.add('hidden');if(!G.t0&&!G.answered){G.t0=performance.now();tick()}};
+  a.onerror=()=>{if(!G.answered){q.skipped=true;finish(true)}};
+  a.onended=()=>{$('rec').classList.remove('spin');$('tt').classList.remove('playing')};
+  const p=a.play();if(p)p.catch(()=>$('playBtn').classList.remove('hidden'));
+  $('gIn').focus({preventScroll:true});
+  const nx=G.qs[G.i+1];if(nx&&nx.t.art){const im=new Image();im.src=nx.t.art}
+  moreSongs();
+}
+function tick(){
+  cancelAnimationFrame(timerRaf);
+  const step=()=>{if(G.answered)return;
+    const el=(performance.now()-G.t0)/1000;setRing(1-el/S.time);
+    const left=Math.max(0,Math.ceil(S.time-el));if(left!==G.shown){G.shown=left;setTime(left)}
+    if(el>=S.time){finish(false,true);return}
+    timerRaf=requestAnimationFrame(step)};
+  timerRaf=requestAnimationFrame(step);
+}
+function finish(failed,timeout){
+  if(G.answered)return;
+  G.answered=true;cancelAnimationFrame(timerRaf);
+  const q=G.qs[G.i],song=q.t;
+  const cur=$('gIn').value.trim();
+  if(G.step==='artist'&&!G.titleOnly){G.curA=cur;q.gt=''}else q.gt=cur;
+  q.ga=G.titleOnly?'':G.curA;
+  q.g=[q.ga,q.gt].filter(Boolean).join(' / ');
+  /* Reihenfolge egal: jede Eingabe darf Interpret, Titel oder beides enthalten (z. B. "Dua Lipa Houdini" in der 1. Eingabe) */
+  let aOk,tOk;
+  if(G.titleOnly){aOk=false;tOk=titleOk(q.gt,song.title);q.e1ok=false;q.e2ok=tOk}
+  else{
+    const a1=artistOk(q.ga,song.artist,song.title,song.artists),t1=titleOk(q.ga,song.title);
+    const a2=artistOk(q.gt,song.artist,song.title,song.artists),t2=titleOk(q.gt,song.title);
+    aOk=a1||a2;tOk=t1||t2;q.e1ok=a1||t1;q.e2ok=a2||t2;
+  }
+  q.aOk=aOk;q.tOk=tOk;
+  q.pts=failed?0:G.titleOnly?(tOk?3:0):(aOk&&tOk?3:(aOk||tOk?1:0));
+  G.score+=q.pts;
+  if(q.pts===3&&!failed){const tt=$('tt');tt.classList.remove('cheer');void tt.offsetWidth;tt.classList.add('cheer');setTimeout(()=>tt.classList.remove('cheer'),1500)}
+  q.vk=failed?'vNA':q.pts===3?(G.titleOnly?'vT':'v3'):q.pts===1?'v1':timeout&&!q.g?'vTime':'v0';q.failed=failed;
+  renderReveal();renderHist();
+  $('gbtns').classList.add('hidden');
+  const lbl=$('lbl');$('timer').textContent='';$('timer').classList.remove('warn');
+  if(song.art){
+    lbl.style.backgroundImage=`url("${song.art.replace(/"/g,'%22')}")`;lbl.classList.add('cover');
+    // komplettes Albumcover als Hülle, die Platte rutscht seitlich heraus
+    const sl=$('sleeve'),idx=G.i;
+    sl.onload=()=>{if(G&&G.i===idx&&G.answered)$('deck').classList.add('open')};
+    sl.onerror=null;
+    sl.alt=I18N[LANG].coverAlt.replace('{x}',song.album||song.title);
+    sl.src=song.art;
+    if(sl.complete&&sl.naturalWidth)sl.onload();
+  }
+  $('reveal').classList.remove('hidden');
+  updateBar();
+  $('nextBtn').focus({preventScroll:true});
+}
+function renderReveal(){
+  if(!G||!G.answered)return;
+  const q=G.qs[G.i],s=q.t;
+  const vc={v3:'v-ok',vT:'v-ok',v1:'v-part',v0:'v-bad',vTime:'v-bad',vNA:'v-na'}[q.vk]||'v-bad';
+  $('verdict').innerHTML=`<span class="${vc}">${esc(t(q.vk))}</span>`;
+  {const inp=$('gIn');inp.disabled=true;inp.value=q.gt;inp.placeholder='';inp.classList.remove('ok','part','bad');if(!q.failed&&(q.gt||!q.e1ok))inp.classList.add(q.e2ok?'ok':'bad');
+   $('stepDots').innerHTML='';$('ansLbl').textContent=G.titleOnly?t('titleLbl'):t('titleLbl');renderChip()}
+  const sol=(id,ok,lbl,txt)=>{const el=$(id);el.className='sol '+(q.failed?'':ok?'ok':'bad');el.textContent=(q.failed?'':ok?'✓ ':'✗ ')+lbl+': '+txt};
+  if(G.titleOnly)$('solArtist').textContent='';else sol('solArtist',q.aOk,t(G.anime?'animeLbl':'solA'),G.anime?q.t.artist:artistLabel(q.t));
+  sol('solTitle',q.tOk,t('solT'),q.t.title);
+  const where=s.plpos?esc(t('wherePl',{n:s.plpos,pl:catName(cat())})):s.rank?esc(t('where',{n:s.rank,cat:catName(cat()),country:countryName(S.country)})):esc(s.album||'');
+  $('what').innerHTML=`<b>${esc(s.title)}</b>${esc(s.perf?`${t('animeLbl')}: ${s.artist} · ${s.perf}`:s.artist)}${s.year?' · '+esc(s.year):''}<br>${where}${s.link?` · <a href="${esc(s.link)}" target="_blank" rel="noopener">Apple Music</a>`:''} · <a href="${esc(spUrl(s))}" target="_blank" rel="noopener">Spotify</a>`;
+  $('nextBtn').textContent=G.i+1<G.total?t('next'):t('toResult');
+}
+function renderHist(){
+  if(!G){$('hist').classList.add('hidden');return}
+  const done=G.qs.slice(0,G.answered?G.i+1:G.i).map((q,i)=>({q,i})).reverse();
+  $('hist').classList.toggle('hidden',!done.length);
+  $('hlist').innerHTML=done.map(({q,i},k)=>{
+    const m=q.skipped?'–':'+'+q.pts;
+    return `<li class="${k===0&&G.answered&&i===G.i?'new':''}" title="${esc(q.t.title+' – '+q.t.artist)}"><img src="${esc(q.t.thumb)}" alt="" loading="lazy"><div><div class="t">${esc(q.t.title)}</div><div class="a">${esc(q.t.artist)}</div></div><span class="r p${q.skipped?'':q.pts}">${m}</span></li>`}).join('');
+  $('hlist').scrollLeft=0;
+}
+function goHome(){
+  if(G){G.answered=true;cancelAnimationFrame(timerRaf);const a=G.player;a.onplaying=a.onerror=a.onended=null;a.pause();G=null}
+  $('rec').classList.remove('spin');$('tt').classList.remove('playing');closeSleeve();$('playBtn').classList.add('hidden');
+  renderSetup();show('setup');
+}
+$('homeBtn').addEventListener('click',goHome);
+async function next(){
+  if(!G||!G.answered||G.waiting)return;
+  const g=G;
+  if(g.i+1>=g.qs.length&&g.i+1<g.total){
+    const w=moreSongs();
+    if(w){g.waiting=true;$('nextBtn').disabled=true;$('nextBtn').textContent='…';await w;g.waiting=false;$('nextBtn').disabled=false;if(G!==g)return;renderReveal()}
+  }
+  if(g.i+1<g.qs.length){g.i++;round()}else{g.total=g.qs.length;g.player.pause();$('rec').classList.remove('spin');$('tt').classList.remove('playing');results()}
+}
+$('guess').addEventListener('submit',e=>{
+  e.preventDefault();if(!G||G.answered)return;
+  if(G.step==='artist'&&!G.titleOnly){G.curA=$('gIn').value.trim();$('gIn').value=G.pendT||'';G.pendT='';setStep('title');$('gIn').focus();return}
+  finish(false);
+});
+$('skipBtn').addEventListener('click',()=>{if(G&&!G.answered)finish(false)});
+$('nextBtn').addEventListener('click',next);
+$('playBtn').addEventListener('click',()=>{G.player.play().catch(()=>{})});
+const showVol=()=>{$('volPct').textContent=Math.round(S.vol*100)+' %'};
+$('vol').value=S.vol;showVol();
+$('vol').addEventListener('input',e=>{S.vol=+e.target.value;showVol();if(G)G.player.volume=S.vol;save()});
+
+/* ---------- Hell/Dunkel ---------- */
+const SUN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>';
+const MOON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>';
+function applyTheme(mode){
+  document.documentElement.dataset.theme=mode;
+  const dark=mode==='dark';
+  $('themeBtn').innerHTML=(dark?SUN:MOON)+`<span class="tx">${esc(dark?t('light'):t('dark'))}</span>`;
+  $('themeBtn').setAttribute('aria-label',dark?t('lightAria'):t('darkAria'));
+  $('themeBtn').setAttribute('aria-pressed',String(dark));
+}
+applyTheme(document.documentElement.dataset.theme==='dark'?'dark':'light');
+$('themeBtn').addEventListener('click',()=>{
+  const mode=document.documentElement.dataset.theme==='dark'?'light':'dark';
+  applyTheme(mode);try{localStorage.setItem('ohrwurm-theme',mode)}catch(e){}
+});
+document.addEventListener('keydown',e=>{
+  if($('game').classList.contains('hidden')||!G||!G.answered)return;
+  if((e.key==='Enter'||e.key===' ')&&document.activeElement!==$('nextBtn')&&e.target.tagName!=='A'){e.preventDefault();next()}
+});
+
+/* ---------- Ergebnis ---------- */
+function results(){
+  const counted=G.qs.filter(q=>!q.skipped);
+  const max=counted.length*3;
+  const hs=store.get('ohrwurm2-hs',{}),k=hsKey(),rec=G.score>(hs[k]||0);
+  if(rec){hs[k]=G.score;store.set('ohrwurm2-hs',hs)}
+  G.rec=rec;G.done=true;
+  renderResults();
+  show('result');
+}
+function renderResults(){
+  if(!G||!G.done)return;
+  const counted=G.qs.filter(q=>!q.skipped),max=counted.length*3,rec=G.rec;
+  $('rHead').textContent=`${t('finalScore')} · ${catName(cat())}`;
+  $('rScore').textContent=`${G.score}/${max}`;
+  const full=counted.filter(q=>q.pts===3).length,half=counted.filter(q=>q.pts===1).length;
+  $('rSum').innerHTML=(G.titleOnly?`<span>${esc(t('sumRight',{n:full}))}</span>`:`<span>${esc(t('sumFull',{n:full}))}</span><span>${esc(t('sumHalf',{n:half}))}</span>`)+`${rec&&G.score>0?`<span>${esc(t('newRec'))}</span>`:''}`;
+  $('rList').innerHTML=G.qs.map(q=>{
+    const guess=q.skipped?esc(t('skipped')):q.g?esc(t('yourAns',{x:q.g})):esc(t('noAns'));
+    return `<li><img src="${esc(q.t.thumb)}" alt="" loading="lazy"><div><div class="t">${q.t.link?`<a href="${esc(q.t.link)}" target="_blank" rel="noopener">${esc(q.t.title)}</a>`:esc(q.t.title)}</div><div class="a">${esc(q.t.artist)}${q.t.rank?' · '+esc(t('rank',{n:q.t.rank})):''} · <a href="${esc(spUrl(q.t))}" target="_blank" rel="noopener">Spotify</a><br>${guess}</div></div><div class="r p${q.skipped?'':q.pts}">${q.skipped?'–':'+'+q.pts}</div></li>`}).join('');
+  renderSave();
+}
+/* ---------- Leaderboard ---------- */
+const LB='ohrwurm-lb';
+const lbSort=(a,b)=>b.score-a.score||(b.score/(b.max||1))-(a.score/(a.max||1))||a.ts-b.ts;
+const lbAll=()=>{const l=store.get(LB,[]);return Array.isArray(l)?l.filter(e=>e&&typeof e.score==='number'):[]};
+function renderSave(){
+  if(!G||!G.done)return;
+  const saved=!!G.saved;
+  $('saveForm').classList.toggle('done',saved);
+  $('pname').disabled=saved;$('saveBtn').disabled=saved;
+  if(!saved&&!$('pname').value)$('pname').value=store.get('ohrwurm-name','');
+  if(saved){
+    const all=lbAll().sort(lbSort),rk=all.findIndex(e=>e.ts===G.saved)+1;
+    const rc=all.filter(e=>e.cat===G.cat).findIndex(e=>e.ts===G.saved)+1;
+    const c=CATS.find(x=>x.id===G.cat)||CATS[0];
+    $('saveMsg').textContent=rk?t('savedRank',{n:rk,c:rc,cat:catName(c)}):'';
+  }
+  else $('saveMsg').textContent='';
+}
+$('saveForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  if(!G||!G.done||G.saved)return;
+  const name=$('pname').value.trim().slice(0,20)||t('anon');
+  const counted=G.qs.filter(q=>!q.skipped);
+  const entry={name,cat:G.cat,custom:G.cat==='own'?G.custom.slice(0,60):'',score:G.score,max:counted.length*3,rounds:G.qs.length,country:G.country,ts:Date.now()};
+  const list=lbAll();list.push(entry);list.sort(lbSort);
+  store.set(LB,list.slice(0,300));store.set('ohrwurm-name',$('pname').value.trim().slice(0,20));
+  G.saved=entry.ts;renderSave();
+});
+let boardFrom='setup',boardCat='all',clearArm=0;
+function openBoard(from){boardFrom=from;boardCat=from==='result'&&G?G.cat:'all';clearArm=0;renderBoard();show('board')}
+function renderBoard(){
+  const all=lbAll().sort(lbSort);
+  const cats=CATS.filter(c=>all.some(e=>e.cat===c.id));
+  if(boardCat!=='all'&&!cats.some(c=>c.id===boardCat))boardCat='all';
+  $('bFilter').innerHTML=`<button class="chip" data-f="all" aria-pressed="${boardCat==='all'}">${esc(t('all'))}</button>`+
+    cats.map(c=>`<button class="chip" data-f="${c.id}" aria-pressed="${boardCat===c.id}"><i style="--c:${c.col}"></i>${esc(catName(c))}</button>`).join('');
+  const rows=all.filter(e=>boardCat==='all'||e.cat===boardCat).slice(0,50);
+  const fmt=new Intl.DateTimeFormat(LANG==='de'?'de-AT':'en-GB',{day:'numeric',month:'short',year:'numeric'});
+  $('bList').innerHTML=rows.map((e,i)=>{
+    const c=CATS.find(x=>x.id===e.cat)||CATS[0];
+    const me=G&&G.saved===e.ts;
+    return `<li class="${me?'me':''}"><span class="rk${i<3?' r'+(i+1):''}">${i+1}</span><div><div class="nm">${esc(e.name)}</div><div class="meta"><span class="cat"><i class="dot" style="--c:${c.col}"></i>${esc(catName(c))}${e.custom?`: ${esc(e.custom)}`:''}</span><span>${esc(String(e.country||'').toUpperCase())}</span><span>${esc(t('roundsN',{n:e.rounds}))}</span><span>${esc(fmt.format(new Date(e.ts)))}</span></div></div><div class="pts">${e.score}<small>/ ${e.max}</small></div></li>`}).join('');
+  $('bEmpty').textContent=rows.length?'':t('lbEmpty');
+  $('bClear').classList.toggle('hidden',!all.length);
+  $('bClear').classList.toggle('sure',!!clearArm);
+  $('bClear').textContent=clearArm?t('clearSure'):t('clear');
+}
+$('bFilter').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(b){boardCat=b.dataset.f;renderBoard()}});
+$('bClear').addEventListener('click',()=>{
+  if(!clearArm){clearArm=setTimeout(()=>{clearArm=0;renderBoard()},4000);renderBoard();return}
+  clearTimeout(clearArm);clearArm=0;store.set(LB,[]);renderBoard();
+});
+$('boardBtn').addEventListener('click',()=>openBoard('setup'));
+/* ---------- Verbindungsprüfung: testet jeden iTunes-Dienst einzeln ---------- */
+let diagRes=null;
+function renderDiag(){
+  if(!diagRes)return;
+  const ic={ok:'✓',bad:'✗',run:'…',skip:'–'};
+  $('dList').innerHTML=diagRes.steps.map(x=>`<li class="${x.st}"><span class="ic">${ic[x.st]}</span><div><div class="nm">${esc(t(x.k))}</div><div class="dt">${esc(t(x.msg))}</div></div><span class="ms">${x.ms!=null?x.ms+' ms':''}</span></li>`).join('');
+  $('dSum').textContent=diagRes.sum?t(diagRes.sum):'';
+  const ua=navigator.userAgent,b=/OPR\/|Opera/.test(ua)?(/OPRGX|GX/.test(ua)?'Opera GX':'Opera'):/Edg\//.test(ua)?'Edge':/Firefox\//.test(ua)?'Firefox':/Chrome\//.test(ua)?'Chrome':/Safari\//.test(ua)?'Safari':'?';
+  $('dEnv').textContent=t('dEnvTxt',{p:location.protocol.replace(':',''),b,o:navigator.onLine?(LANG==='de'?'ja':'yes'):(LANG==='de'?'nein':'no')});
+}
+async function runDiag(){
+  $('diag').classList.remove('hidden');$('diagBtn').disabled=true;
+  const steps=[{k:'dRss'},{k:'dSearch'},{k:'dLookup'},{k:'dAudio'}].map(x=>({...x,st:'run',msg:'dRun',ms:null}));
+  diagRes={steps,sum:''};renderDiag();
+  const timed=async(i,fn)=>{const t0=performance.now();try{const r=await fn();steps[i].ms=Math.round(performance.now()-t0);return r}catch(e){steps[i].ms=Math.round(performance.now()-t0);throw e}};
+  const fail=(i,e)=>{steps[i].st='bad';steps[i].msg=/Zeit|time/i.test(String(e&&e.message))?'dTimeout':'dBlocked';renderDiag()};
+  const cc=S.country||'at';let preview='',id='';
+  try{const d=await timed(0,()=>jsonpOnce(`https://itunes.apple.com/${cc}/rss/topsongs/limit=5/json`));const n=((d.feed||{}).entry||[]).length;steps[0].st=n?'ok':'bad';steps[0].msg=n?'dOk':'dEmpty';
+    const e0=[].concat((d.feed||{}).entry||[])[0];id=e0&&e0.id&&e0.id.attributes&&e0.id.attributes['im:id']||'';
+    const lk=e0&&[].concat(e0.link||[]).find(l=>l&&l.attributes&&l.attributes['im:assetType']==='preview');if(lk)preview=lk.attributes.href}catch(e){fail(0,e)}
+  renderDiag();
+  try{const d=await timed(1,()=>jsonpOnce(`https://itunes.apple.com/search?term=queen&media=music&entity=song&limit=3&country=${cc}`));const r=(d.results||[]).find(x=>x.previewUrl);steps[1].st=d.resultCount?'ok':'bad';steps[1].msg=d.resultCount?'dOk':'dEmpty';if(r){preview=preview||r.previewUrl;id=id||String(r.trackId)}}catch(e){fail(1,e)}
+  renderDiag();
+  if(id){try{const d=await timed(2,()=>jsonpOnce(`https://itunes.apple.com/lookup?id=${encodeURIComponent(id)}&country=${cc}`));steps[2].st=d.resultCount?'ok':'bad';steps[2].msg=d.resultCount?'dOk':'dEmpty'}catch(e){fail(2,e)}}
+  else{steps[2].st='skip';steps[2].msg='dSkip'}
+  renderDiag();
+  if(preview){
+    const t0=performance.now();
+    const ok=await new Promise(res=>{const a=new Audio();const to=setTimeout(()=>{a.src='';res(false)},9000);a.preload='metadata';a.onloadedmetadata=()=>{clearTimeout(to);res(true)};a.onerror=()=>{clearTimeout(to);res(false)};a.src=preview});
+    steps[3].ms=Math.round(performance.now()-t0);steps[3].st=ok?'ok':'bad';steps[3].msg=ok?'dOk':'dAudioErr';
+  }else{steps[3].st='skip';steps[3].msg='dSkip'}
+  const st=k=>steps.find(x=>x.k===k).st;
+  diagRes.sum=steps.every(x=>x.st==='ok')?'sAll':st('dRss')==='bad'&&st('dSearch')==='bad'?'sNone':st('dSearch')==='bad'&&st('dRss')==='ok'?'sSearch':st('dRss')==='bad'&&st('dSearch')==='ok'?'sRss':st('dAudio')==='bad'?'sAudio':'sMixed';
+  renderDiag();$('diagBtn').disabled=false;
+}
+$('diagBtn').addEventListener('click',runDiag);
+$('boardBtn2').addEventListener('click',()=>openBoard('result'));
+$('boardBack').addEventListener('click',()=>{if(boardFrom==='result'&&G&&G.done){renderResults();show('result')}else{renderSetup();show('setup')}});
+$('againBtn').addEventListener('click',start);
+$('menuBtn').addEventListener('click',goHome);
+$('startBtn').addEventListener('click',start);
+
+/* ---------- Sprache umschalten ---------- */
+function applyLang(l){
+  LANG=l;document.documentElement.lang=l;document.title=t('title');
+  for(const el of document.querySelectorAll('[data-i18n]'))el.textContent=t(el.dataset.i18n);
+  for(const el of document.querySelectorAll('[data-i18n-ph]'))el.placeholder=t(el.dataset.i18nPh);
+  for(const el of document.querySelectorAll('[data-i18n-aria]'))el.setAttribute('aria-label',t(el.dataset.i18nAria));
+  for(const o of $('country').options)o.textContent=countryName(o.value);
+  for(const b of $('langSeg').children)b.setAttribute('aria-pressed',String(b.dataset.l===l));
+  applyTheme(document.documentElement.dataset.theme==='dark'?'dark':'light');
+  renderSetup();
+  if(!$('loading').classList.contains('hidden'))$('loadMsg').textContent=loadText();
+  if(!$('board').classList.contains('hidden'))renderBoard();
+  renderDiag();
+  if(G){$('gCat').textContent=catName(cat());if(!G.answered){setTime(G.shown??S.time);setStep(G.step)}renderReveal();renderResults()}
+}
+$('langSeg').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(!b)return;applyLang(b.dataset.l);try{localStorage.setItem('ohrwurm-lang',b.dataset.l)}catch(x){}});
+applyLang(LANG);
+}
+</script>
+</body>
+</html>
